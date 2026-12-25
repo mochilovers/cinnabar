@@ -1,0 +1,7 @@
+[package]
+name = "hellea"
+version = "0.1.4"
+edition = "2024"
+description = "oodle kraken, mermaid, selkie and leviathan, decoded without oodle"
+license = "GPL-3.0-only"
+publish = false

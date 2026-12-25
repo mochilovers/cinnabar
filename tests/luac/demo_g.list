@@ -1,0 +1,49 @@
+-- BYTECODE -- demo.lua:5-7
+0001    ADDVV    2   0   1
+0002    UGET     3   0      ; count
+0003    ADDVV    2   2   3
+0004    RET1     2   2
+
+-- BYTECODE -- demo.lua:14-14
+0001    UGET     1   0      ; big
+0002    MULVV    1   0   1
+0003    RET1     1   2
+
+-- BYTECODE -- demo.lua:9-16
+0001    TDUP     1   0
+0002    TSETS    0   1   1  ; "name"
+0003    KSHORT   2   1
+0004    LEN      3   1
+0005    KSHORT   4   1
+0006    FORI     2 => 0014
+0007 => GGET     6   2      ; "print"
+0008    UGET     8   0      ; greeting
+0009    MOV      9   0
+0010    TGETV   10   1   5
+0011    UGET    11   1      ; ratio
+0012    CALL     6   1   5
+0013    FORL     2 => 0007
+0014 => FNEW     2   3      ; demo.lua:14
+0015    MOV      3   2
+0016    UGET     5   3      ; add
+0017    KSHORT   7   1
+0018    KSHORT   8   2
+0019    CALL     5   0   3
+0020    CALLM    3   2   0
+0021    VARG     4   0   1
+0022    UCLO     0 => 0023
+0023 => RETM     3   1
+
+-- BYTECODE -- demo.lua:0-19
+0001    KSTR     0   0      ; "hello"
+0002    KSHORT   1   3
+0003    KNUM     2   0      ; 0.5
+0004    KNUM     3   1      ; 1e+100
+0005    FNEW     4   1      ; demo.lua:5
+0006    FNEW     5   2      ; demo.lua:9
+0007    GSET     5   3      ; "shout"
+0008    GGET     5   3      ; "shout"
+0009    KSTR     7   4      ; "world"
+0010    UCLO     0 => 0011
+0011 => CALLT    5   2
+

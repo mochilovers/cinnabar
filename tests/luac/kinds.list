@@ -1,0 +1,100 @@
+-- BYTECODE -- kinds.luac:0-0
+0001    UGET     1   0      ; 
+0002    ISTC     2   0
+0003    JMP      2 => 0005
+0004    KSHORT   2   1
+0005 => ADDVV    1   1   2
+0006    USETV    0   1      ; 
+0007    USETS    0   0      ;  ; "now a string"
+0008    USETN    0   0      ;  ; 7
+0009    USETP    0   2      ; 
+0010    UGET     1   0      ; 
+0011    RET1     1   2
+
+-- BYTECODE -- kinds.luac:0-0
+0001    TNEW     1   3
+0002    VARG     2   0   1
+0003    TSETM    2   0      ; 1
+0004    TNEW     2   0
+0005    GGET     3   0      ; "pairs"
+0006    MOV      5   0
+0007    CALL     3   4   2
+0008    ISNEXT   6 => 0031
+0009 => GGET     8   1      ; "type"
+0010    MOV     10   7
+0011    CALL     8   2   2
+0012    ISNES    8   2      ; "number"
+0013    JMP      8 => 0025
+0014    KSHORT   8   1
+0015    ISGE     8   7
+0016    JMP      8 => 0025
+0017    ISEQN    7   1      ; 3
+0018    JMP      8 => 0025
+0019    LEN      8   2
+0020    ADDVN    8   8   2  ; 1
+0021    UNM      9   7
+0022    MODVN    9   9   3  ; 49
+0023    TSETV    9   2   8
+0024    JMP      8 => 0031
+0025 => ISEQS    7   3      ; "a"
+0026    JMP      8 => 0029
+0027    ISNEP    7   0
+0028    JMP      8 => 0031
+0029 => NOT      8   7
+0030    TSETV    8   2   6
+0031 => ITERN    6   3   3
+0032    ITERL    6 => 0009
+0033    GGET     3   4      ; "ipairs"
+0034    MOV      5   1
+0035    CALL     3   4   2
+0036    JMP      6 => 0041
+0037 => MOV      8   7
+0038    KSTR     9   5      ; "!"
+0039    CAT      8   8   9
+0040    TSETV    8   2   6
+0041 => ITERC    6   3   3
+0042    ITERL    6 => 0037
+0043    KSHORT   3   0
+0044 => KSHORT   4   3
+0045    ISGE     3   4
+0046    JMP      4 => 0053
+0047    LOOP     4 => 0053
+0048    ADDVN    3   3   2  ; 1
+0049    ISNEN    3   4      ; 2
+0050    JMP      4 => 0044
+0051    JMP      4 => 0053
+0052    JMP      4 => 0044
+0053 => LEN      4   2
+0054    GGET     5   6      ; "select"
+0055    KSTR     7   7      ; "#"
+0056    VARG     8   0   1
+0057    CALLM    5   2   1
+0058    GGET     6   8      ; "unpack"
+0059    MOV      8   1
+0060    CALL     6   0   2
+0061    RETM     4   2
+
+-- BYTECODE -- kinds.luac:0-0
+0001    KCDATA   0   0
+0002    KCDATA   1   1
+0003    KCDATA   2   2
+0004    TDUP     3   3
+0005    TDUP     4   4
+0006    KSTR     5   5      ; "line\nbreak "quoted" \000 zero and a lon"~
+0007    KPRI     6   0
+0008    KSHORT   7   0
+0009    FNEW     8   6      ; kinds.luac:0
+0010    FNEW     9   7      ; kinds.luac:0
+0011    MOV     10   9
+0012    MOV     12   4
+0013    MOV     13   8
+0014    CALL    13   2   1
+0015    MOV     14   0
+0016    MOV     15   1
+0017    MOV     16   2
+0018    MOV     17   3
+0019    MOV     18   5
+0020    MOV     19   6
+0021    UCLO     0 => 0022
+0022 => CALLT   10   9
+

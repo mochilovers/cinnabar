@@ -1,0 +1,743 @@
+# written by tools/docs.py from GSCLSP by Lierrmm and mjkzy (mit), GSCLSP.Core/data/iw4_builtins.json
+createprintchannel	f	1	1	2		channel_name	name of channel to be opened
+setprintchannel	f	1	1	4		channel_name	name (or number) of channel to print to
+print	f	1	1	12		text	text to be written
+println	f	1	8	961		text	text to be written
+print3d	f	2	6	249		origin,text,color?,alpha?,scale?,duration?	3d position of text to be drawn | The text to draw on the screen | RGB color of the line in a vector, defaults to white | alpha value of the text (how transparent), defaults to 1 | size scale of the text, defaults to 1 | How many server frames the text should persist through.
+line	f	2	6	337		start,end,color?,depthTest?,duration?	start vector position of the line | end vector position of the line | RGB color of the line in a vector, defaults to white | whether to only draw the line when it is in front of objects, defaults to false. Depth test is only supported on pc. | How many server frames the line should persist through.
+precacheturret	f	1	1	25		turretInfo	The turret info name (string)
+getweaponarray	f						
+spawnturret	f	3	3	15		classname,origin,weaponinfoname	The classname of the entity (constant string) | The position of the vehicle (vector) | The name of the weapon info to use for this turret (string)
+canspawnturret	f	0	0	1			
+assert	f	1	3	1991		value	statement that is asserted to be correct
+assertex	f	1	4	1159		value,message	statement that is asserted to be correct | error message
+assertmsg	f	1	2	160		message	error message
+isdefined	f	0	1	12975		object	object that may or may not be defined
+isstring	f	1	1	16		variable	variable that may or may not be a string
+setdvar	f	2	2	810		dvar,value	The dvar name as a string. | The dvar value.
+setdvarifuninitialized	f	2	2	91			
+setdevdvar	f	2	2	164			
+setdevdvarifuninitialized	f	2	2	30			
+getdvar	f	1	2	822		dvar	The dvar name.
+getdvarint	f	1	2	463		dvar	The dvar name.
+getdvarfloat	f	1	2	99		dvar	The dvar name.
+getdvarvector	f	1	1	6			
+gettime	f	0	0	1279			
+getentbynum	f					entity_number	(integer) The number of the entity to get
+getweaponmodel	f	1	2	19		weapon_name,model_variant?	The name of the weapon. | Model variant (0-15).
+getweaponhidetags	f	1	1	7			
+getanimlength	f	1	1	165		animation	a primitive animation: calling this function on a non-primitive animation will fail
+animhasnotetrack	f	2	2	57		animation,note_track	an animation | a constant string with the name of the note track
+getnotetracktimes	f	2	2	15		animation,note_track	an animation | a constant string with the name of the note track
+spawn	f	2	5	646		classname,origin,flags?,radius?,height?	The name of the class to spawn (constant string) | The position where the entity is to be spawned (vector) | spawn flags (integer) | If the entity is a 'trigger_radius' entity then this is the radius of the trigger. Otherwise this parameter is invalid. | If the entity is a 'trigger_radius' entity then this is the height of the trigger. Otherwise this parameter is invalid.
+bullettrace	f	3	5	117		start,end,hit_characters,ignore_entity	The bullet start point | The bullet end point | When set to true, this will trace for character hits | An entity to ignore
+bullettracepassed	f	4	4	46		start,end,hit_characters,ignore_entity	The bullet start point | The bullet end point | When set to true, this will trace for character hits | An entity to ignore
+sighttracepassed	f	4	4	59		start,end,hit_characters,ignore_entity	The sight start point | The sight end point | When set to true, this will trace for character hits | An entity to ignore
+physicstrace	f	2	2	38		start,end	The start point | The end point
+playerphysicstrace	f	2	4	8		start,end	The start point | The end point
+getgroundposition	f	4	4	1			
+getmovedelta	f	3	3	50		anim,start_time?,end_time?	An animation | The start time as a fraction of the total animation time, from 0 to 1 | The end time as a fraction of the total animation time, from 0 to 1
+getangledelta	f	3	3	11		anim,start_time?,end_time?	An animation | The start time as a fraction of the total animation time, from 0 to 1 | The end time as a fraction of the total animation time, from 0 to 1
+getnorthyaw	f	0	0	15			
+setnorthyaw	f	1	1	2			
+setslowmotion	f	3	3	13			
+randomint	f	1	1	576		max	The maximum integer size
+randomfloat	f	1	1	365		max	The maximum floating point size
+randomintrange	f	2	2	277		min,max	The minimum result | The maximum result + 1
+randomfloatrange	f	2	2	762		min,max	The minimum result | The maximum result
+sin	f	1	1	57		angle	An angle in degrees
+cos	f	1	1	117		angle	An angle in degrees
+tan	f	1	1	1		angle	An angle in degrees
+asin	f	1	1	2		sin_value	A sin value
+acos	f	1	1	10		cos_value	A cosine value
+atan	f	1	1	9		tan_value	A tangential value
+int	f	1	1	496		value	A string or floating point number to cast to an integer
+abs	f	0	1	235			
+min	f	2	2	43		a,b	A float or integer value | A float or integer value
+max	f	2	2	73		a,b	A float or integer value | A float or integer value
+floor	f	1	1	13			
+ceil	f	1	1	13			
+exp	f						
+log	f						
+sqrt	f	1	1	4			
+squared	f	1	1	81			
+clamp	f	3	3	61			
+angleclamp	f	1	1	6			
+angleclamp180	f	1	1	74			
+vectorfromlinetopoint	f	3	3	5		SegmentA,SegmentB,P	One point on the line | Another point on the line | The point
+pointonsegmentnearesttopoint	f	3	3	16		SegmentA,SegmentB,P	One endpoint of the line segment | Other endpoint of the line segment | The point
+distance	f	1	2	607		point1,point2	The first point | The second point
+distance2d	f	2	2	46		point1,point2	The first point | The second point
+distancesquared	f	2	2	270		point1,point2	The first point | The second point
+length	f	1	1	49		vector	A vector
+lengthsquared	f	1	1	20		vector	A vector
+closer	f					reference,point_a,point_b	The base position | The first point | The second point
+vectordot	f	2	2	241		vector_a,vector_b	The first vector | The second vector
+vectornormalize	f	1	1	263		vector	The vector to normalize
+vectortoangles	f	1	1	277		vector	The vector to convert to angles
+vectortoyaw	f	1	1	20			
+vectorlerp	f	3	3	3		from,to,fraction	The vector whose value is used when fraction is 0 | The vector whose value is used when fraction is 1 | The fraction of the way between vectors. Values less than 0 or greater than 1 do linear extrapolation.
+anglestoup	f	1	1	94		angles	A set of angles
+anglestoright	f	1	1	156		angles	A set of angles
+anglestoforward	f	1	1	575		angles	A set of angles
+combineangles	f	2	2	4		angles_a,angles_b	Angles representing the orientation in which to place <angles b> | Angles which will be reoriented
+transformmove	f	6	6	3			
+issubstr	f	2	2	363		string,substring	 | 
+getsubstr	f	2	3	37		string,start_index?,end_index?	 |  | 
+tolower	f	1	1	146		string	
+strtok	f	2	3	70		string,delim	The string to strtok on | The delimiter to use
+ambientplay	f	1	3	43		ambient,fadetime?	Sound alias name. Must be a valid sound alias | Fade in time in seconds. If not used then the track will start immediately
+ambientstop	f	0	1	14		fadetime?	Fade out time in seconds. If not used then the sounds will stop immediately
+precachemodel	f	1	1	1149		model	The name of the model to precache.
+precacheshellshock	f	1	1	58		shellshock_effect_name	The name of the shellshock effect to precache.
+precacheitem	f	1	1	1151		item_name	The name of the item to precache.
+precacheshader	f	1	1	328		material_name	The name of the shader to precache.
+precachestring	f	1	1	997		string	The name of the string to precache.
+precachemenu	f	1	1	62		menu	The menu to load
+precacherumble	f	1	1	67		rumble	The name of the rumble to precache.
+precachelocationselector	f	1	1	2		material_name	The name of the material to be precached
+loadfx	f	1	1	2059		filename	The filename of the effect to be loaded, without "fx/" or ".efx"
+playfx	f	2	4	272		effect_id,position_of_effect,forward_vector?,up_vector?	The effect id returned by loadfx | The world position of the effect | The forward vector of the effect | The up vector of the effect
+playfxontag	f	3	3	398		effect_id,entity,tag_name	The effect id returned by loadfx | The entity to attach the effect to | Tag name to attach the effect to
+stopfxontag	f	3	3	81			
+playloopedfx	f	3	6	15		effect_id,repeat_delay,position,cull_distance?,forward?,up?	The effect id returned by loadfx. | The delay between each loop. | The position of the effect. | The culling distance of the effect. 0 means that the effect won't be culled | The forward vector for the effect | The up vector for the effect
+spawnfx	f	2	4	19		effect_id,position,forward?,up?	The effect id returned by loadfx. | The position of the effect. | The forward vector for the effect | The up vector for the effect
+triggerfx	f	1	2	19		effect_entity,when?	The effect id returned by loadfx. | The time at which the effect should be triggered. This can be in the past.
+playfxontagforclients	f	4	4	9			
+physicsexplosionsphere	f	4	4	34		position_of_effect,outer_radius,inner_radius,magnitude	The world position of the center of the explosion | The radius beyond which the force is zero | The radius within which the force is maximum | The strength of the force. 1 = the default explosion
+physicsexplosioncylinder	f	4	4	7		center,outer_radius,inner_radius,magnitude	The world position of the center of the cylinder | The radius beyond which the force is zero | The radius within which the force is maximum | The strength of the force. 1 = the default explosion
+physicsjolt	f	4	4	16		center,outer_radius,inner_radius,force	The world position of the center of the cylinder | The radius beyond which the force is zero | The radius within which the force is maximum | A vector giving the direction and magnitude of the force of the explosion
+physicsjitter	f	5	5	4		center,outer_radius,inner_radius,min_displacement,max_displacement	The world position of the center of the cylinder | The radius beyond which the displacement is zero | The radius within which the displacement is maximum | Approximate minimum distance each contact point will be displaced | Approximate maximum distance each contact point will be displaced
+setexpfog	f	6	14	104		startDist,halfwayDist,red,green,blue,transition_time	The distance, in world units, at which the fog begins. | The distance, beyond the startDist, at which the scene will be 50% fogged. | The red component of the fog as a value between 0.0 and 1.0 | The red component of the fog as a value between 0.0 and 1.0 | The red component of the fog as a value between 0.0 and 1.0 | transition time in seconds
+isexplosivedamagemod	f	1	1	2			
+radiusdamage	f	4	7	119		origin,range,max_damage,min_damage,arg?	The centre of the damage. | The radius of the damage done. | The maximum damage done. This will be done to objects close to the origin | The minimum damage done. This will be done to objects at the edge of the damage sphere. | 1 : [attacker] The attacker. Defaults to world.
+setplayerignoreradiusdamage	f	1	1	8		player_ignore_radius_damage	Flag indicating whether the player is to ignore radius damage.
+glassradiusdamage	f	4	4	1			
+earthquake	f	4	4	153		scale,duration,source,radius	The scale of the quake. | Duration in seconds. | The earthquake origin. | The earthquake radius of effect.
+getnumparts	f					xmodel	The model
+getpartname	f	2	2	1		xmodel_name,index	The name of the model | The part index. Must be less than the number of bones in the model.
+weaponfiretime	f	1	1	16		weapon_name	The weapon name.
+weaponclipsize	f	1	1	29		weapon_name	The weapon name.
+weaponisauto	f	1	1	3			
+weaponissemiauto	f	1	1	3		weapon_name	The weapon name.
+weaponisboltaction	f	1	1	3		weapon_name	The weapon name.
+weaponinheritsperks	f	1	1	4			
+weaponburstcount	f	1	1	3			
+weapontype	f	1	1	2		weapon_name	The weapon name.
+weaponclass	f	0	1	38		weapon_name	The weapon name.
+weaponinventorytype	f	1	1	19		weapon_name	The weapon name.
+weaponstartammo	f					weapon_name	The weapon name.
+weaponmaxammo	f	1	1	5		weapon_name	The weapon name.
+weaponaltweaponname	f	1	1	8		weapon_name	The weapon name.
+isweaponcliponly	f					weapon_name	: (string) The weapon name for this weapon.
+isweapondetonationtimed	f	1	1	1		weapon_name	: (string) The weapon name for this weapon.
+weaponhasthermalscope	f	1	1	2			
+getvehiclenode	f	2	2	113		name,key	(string) The name to search for | (string) The key that name goes with
+getvehiclenodearray	f	2	2	33		name,key	(string) The name to search for | (string) The key that name goes with
+getallvehiclenodes	f	0	0	2			
+getnumvehicles	f						
+precachevehicle	f	1	1	11		vehicleInfo	The vehicle info name (string)
+spawnvehicle	f	5	5	2		modelname,targetname,vehicletype,origin,angles	The name of the model to spawn (constant string) | vehicle target name (constant string) | vehicle type (constant string) | The position of the vehicle (vector) | The angle to spawn the vehicle at (vector)
+vehicle_getarray	f	0	0	3			
+vehicle_getspawnerarray	f	0	0	2			
+playrumbleonposition	f	2	2	17		rumble_name,position	The name of the rumble to play | The position of the rumble
+playrumblelooponposition	f					rumble_name,position	The name of the rumble to play | The position of the rumble
+stopallrumbles	f	0	0	1			
+soundexists	f	1	1	19		aliasname	The sound alias to play
+openfile	f	2	2	8		filename,mode	The name of the file to open. | The file mode. Valid arguments are 'read', 'write' and 'append'.
+closefile	f	1	1	4		filenum	The number of the script file.
+fprintln	f	2	2	17		filenum,output	The number of the script file. | The string to be output
+fprintfields	f					filenum,output	The number of the script file. | The string to be output
+freadln	f					file_num	The number of the script file.
+fgetarg	f					filenum,arg	The file number returned by openfile | the argument number
+setminimap	f	5	5	2		material_name,upper-left_x,upper-left_y,lower-right_x,lower-right_y	The name of the satelite map material | X-coordinate of the world location of the upper-left corner of the material | Y-coordinate of the world location of the upper-left corner of the material | X-coordinate of the world location of the lower-right corner of the material | Y-coordinate of the world location of the lower-right corner of the material
+setthermalbodymaterial	f	1	1	2			
+getarraykeys	f	1	1	94		array	Input array
+getfirstarraykey	f						
+getnextarraykey	f						
+sortbydistance	f	2	2	18			
+tablelookup	f	4	4	152		filename,search_column_num,search_value,return_value_column_num	The table to look up | The column number of the stats table to search through | The value to use when searching the <search column num> | The column number value to return after we find the correct row
+tablelookupbyrow	f	3	3	8			
+tablelookupistring	f	4	4	16			
+tablelookupistringbyrow	f						
+tablelookuprownum	f	3	3	2			
+getmissileowner	f						
+magicbullet	f	3	4	106		weaponName,start,end	The name of the weapon | The bullet tracer starting point | The end point
+getweaponflashtagname	f						
+averagepoint	f	1	1	5			
+averagenormal	f	1	1	1			
+getglass	f	1	1	4			
+getglassarray	f	1	1	8			
+getglassorigin	f	1	1	1			
+isglassdestroyed	f						
+destroyglass	f	1	2	6			
+deleteglass	f	1	1	1			
+iprintln	f	1	4	133		text	text to be written
+iprintlnbold	f	1	2	183		text	text to be written
+logstring	f	1	1	37			
+getent	f	1	2	1959		name,key	name to search for | key that name goes with
+getentarray	f	0	2	1946		name,key	Name to search for. | The key to search for.
+spawnplane	f	5	5	5			
+spawnstruct	f	0	0	633			
+spawnhelicopter	f	5	5	5			
+isalive	f	0	1	833		entity	An entity object that might be alive or dead
+isspawner	f	1	1	34			
+getbrushmodelcenter	f						
+missile_createattractorent	f	3	4	15		entity,strength,maxDist	The entity that is to be an attractor | The strength of the attractor (maximum acceleration it can apply to a missile) | The maximum distance at which the missile can be affected. The effect of the attractor falls off from <strength> to zero from the center to this distance away from the center.
+missile_createattractororigin	f	3	3	1		origin,strength,maxDist	The center of the attractor | The strength of the attractor (maximum acceleration it can apply to a missile) | The maximum distance at which the missile can be affected. The effect of the attractor falls off from <strength> to zero from the center to this distance away from the center.
+missile_createrepulsorent	f	3	3	11		entity,strength,maxDist	The entity that is to be a repulsor | The strength of the repulsor (maximum acceleration it can apply to a missile) | The maximum distance at which the missile can be affected. The effect of the attractor falls off from <strength> to zero from the center to this distance away from the center.
+missile_createrepulsororigin	f					origin,strength,maxDist	The center of the Repulsor | The strength of the Repulsor (maximum acceleration it can apply to a missile) | The maximum distance at which the missile can be affected. The effect of the attractor falls off from <strength> to zero from the center to this distance away from the center.
+missile_deleteattractor	f	1	1	9		attractor	The attractor or repulsor
+musicplay	f	1	3	7		music,timescale?,overrideCheat?	The piece to play. Must be a valid sound alias | Whether this music is effected by timescale changes. 0 for false, nonzero for true. defaults to true. | Certain player cheats can disable this function, set this true to force the issue.
+musicstop	f	0	1	39		time?,overrideCheat?	The time over which the music will fade in seconds. If this option is not present then the music will stop immediately. | Certain player cheats can disable this function, set this true to force the issue.
+soundfade	f					time?	The time over which the sound will fade in seconds. If this option is not present then the music will stop immediately.
+playsoundatpos	f	2	2	4			
+grenadeexplosioneffect	f						
+newhudelem	f	0	0	154			
+newclienthudelem	f	1	1	79		client	The client for whom the hud element is created.
+newteamhudelem	f	1	1	11		team	The team for whom the hud element is created. Must be 'axis', 'allies' or 'spectator'
+resettimeout	f						
+precacheleaderboards	f	1	1	1			
+precachefxteamthermal	f	2	2	1			
+isplayer	f	0	1	500		entity	An entity object that may be the player
+isplayernumber	f						
+setwinningplayer	f					player	The player to set as the winning player
+setwinningteam	f	1	1	1		team	The team name of the winning team. Must be 'axis', 'allies' or 'none'
+announcement	f	1	1	1		string	The announcement.
+clientannouncement	f					clientnum,string	The client number that the announcement is sent to. | The announcement.
+getteamscore	f	1	1	9		team	The name of a team. Must be either 'axis' or 'allies'.
+setteamscore	f	2	2	1		team,score	The name of a team. Must be either 'axis' or 'allies'. | The new team score
+setclientnamemode	f	1	1	12		name_mode	either 'auto_change' or 'manual_change'
+updateclientnames	f						
+getteamplayersalive	f	1	1	2		team	A string value, either 'axis' or 'allies'
+logprint	f	1	1	4		string	The string to write to the log file.
+worldentnumber	f						
+obituary	f	4	4	1		victim,attacker,weapon,weapon	The victim entity | The attacker entity | The weapon name | The means of death as a string
+positionwouldtelefrag	f	1	1	7		position	The position of the potential spawn point
+canspawn	f	1	1	4			
+getstarttime	f						
+precachestatusicon	f	1	1	2		status_icon_name	the name of the status icon
+precacheheadicon	f	1	1	3		head_icon_name	The name of the head icon
+precacheminimapicon	f	1	1	10			
+precachempanim	f	1	1	5			
+map_restart	f	1	1	3		save_persistent?	if true then player info is retained
+exitlevel	f	0	1	5		save_persistent?	if true then player info is retained
+addtestclient	f	0	0	1			
+makedvarserverinfo	f	2	2	23		dvar_name,dvar_value	The name of the dvar to change | The new value of the dvar
+setarchive	f						
+allclientsprint	f					string	the string to print
+clientprint	f					client,string	A client entity. | A message to print.
+mapexists	f					map_name	The map to check.
+isvalidgametype	f					game_type	a string to check
+matchend	f						
+setplayerteamrank	f	3	3	2			
+sendranks	f	0	0	1			
+endparty	f	0	0	2			
+setteamradar	f	2	2	1		team,availability	The name of a team. Must be either Must be 'axis', 'allies' or 'none'. | Whether the team has radar; defaults to false
+getteamradar	f	1	1	1		team	The name of a team. Must be either Must be 'axis', 'allies' or 'none'.
+blockteamradar	f	1	1	1			
+unblockteamradar	f	1	1	1			
+isteamradarblocked	f						
+getassignedteam	f					player	The player
+setmatchdata	f	2	5	73			
+getmatchdata	f	1	1	7			
+sendmatchdata	f	0	0	1			
+clearmatchdata	f						
+setmatchdatadef	f	1	1	2			
+setclientmatchdata	f	2	4	14			
+getclientmatchdata	f	1	1	2			
+setclientmatchdatadef	f	1	1	1			
+sendclientmatchdata	f	0	0	1			
+getbuildversion	f	0	0	1			
+getbuildnumber	f	0	0	1			
+getsystemtime	f	0	0	1			
+kick	f	1	2	3		clientnum	The client number of the player to kick.
+issplitscreen	f	0	0	30			
+setmapcenter	f	1	1	13			
+setgameendtime	f	1	1	21			
+searchforonlinegames	f						
+quitlobby	f						
+quitparty	f						
+startparty	f						
+startprivatematch	f						
+visionsetnaked	f	1	2	70		vision_name,transition_time?	Vision to transition to. | How long, in seconds, to take transitioning to the new vision set if a transition is possible. Default is one second.
+visionsetnight	f	1	2	5		vision_name,transition_time?	Vision to transition to. | How long, in seconds, to take transitioning to the new vision set if a transition is possible. Default is one second.
+visionsetmissilecam	f	1	1	2			
+visionsetthermal	f	1	1	2			
+visionsetpain	f	1	1	2			
+endlobby	f	0	0	1			
+setac130ambience	f	1	1	1			
+getmapcustom	f	1	1	5			
+updateskill	f	4	4	1			
+spawnsighttrace	f	3	3	7			
+objective_add	f	3	4	129		objective_number,state,text?,position?,iconshader?	The number of the objective to add | A string value representing the state of the objective. Valid states are "empty", "active", "invisible", "done", "current" and "failed" | The text to use for the objective. This should be a valid localized text reference | The position of the objective | The objective icon to embed
+objective_delete	f	1	1	6		objective_number	The number of the objective to remove
+objective_state	f	2	2	91		objective_number,state	The number of the objective to alter | A string value representing the state of the objective. Valid states are "empty", "active", "invisible", "done", "current" and "failed"
+objective_icon	f	2	2	5		objective_number,icon	The ID of the objective to alter | A compass icon
+objective_position	f	2	2	93		objective_number,position	The ID of the objective to alter | The position of the objective
+objective_current	f	1	2	59		objective_index,objective_index?	The ID of the objective to set current. | Any number of additional IDs to set current.
+objective_onentity	f	2	3	72		objective_number,entity	The ID of the objective to alter | The entity to set the objective to
+objective_team	f	2	2	8		objective_number,team	The ID of the objective to alter | The team that the objective is for. Valid entries are 'allies', 'axis', or 'none'
+attach	m	0	3	212	entity	modelname,tagname?,ignoreCollision?	The model name to attach (string). | The tag to attach the model to (string). | flag to ignore collision. Defaults to false (integer).
+attachshieldmodel	m	2	2	5	entity		
+detach	m	1	3	89	entity	modelname,tagname?	The model name to detach (string) | The tag to detach the model from (string)
+detachshieldmodel	m	2	2	7	entity		
+moveshieldmodel	m	3	3	2	entity		
+detachall	m	0	0	10	entity		
+getattachsize	m	0	0	21	entity		
+getattachmodelname	m	1	1	19	entity	modelindex	The index of the model attached to the entity, starting at 0, so for instance 3 will get the fourth model attached. (integer)
+getattachtagname	m	1	1	16	entity	modelindex	The index of the model attached to the entity, starting at 0, so for instance 3 will get the fourth model attached. (integer)
+getattachignorecollision	m	1	1	1	entity	modelindex	The index of the model attached to the entity, starting at 0, so for instance 3 will get the fourth model attached. (integer)
+hidepart	m	1	8	83	entity	tagname,modelname?	The tag to hide. All surfaces with a vertex weighted to the tag will be hidden and have no bullet collision. (string) | The optional model name to help specify the part location. (string)
+hidepart_allinstances	m	2	2	1	entity		
+hideallparts	m	0	0	1	entity		
+showpart	m	1	1	8	entity	tagname,modelname?	The tag to show. All surfaces with a vertex weighted to the tag will be shown. (string) | The optional model name to help specify the part location. (string)
+showallparts	m				entity		
+linkto	m	1	4	495	entity	linkto_entity,tag?,originOffset?,anglesOffset?	The entity to attach this thing to | The tag to attach the entity to | The positional offset from the base position | The angular offset from the base angles
+linktoblendtotag	m	2	4	9	entity		
+unlink	m	0	0	197	entity		
+islinked	m	0	0	2	entity		
+enablelinkto	m	0	0	6	entity		
+playerlinkto	m	1	8	34	entity	linkto_entity,tag?,view_fraction?,right_arc?,left_arc?,top_arc?,bottom_arc?,collide?	The entity to attach the player to. | The tag to attach the player to. | How much the change in the tag's rotation effects the players view. Defaults to 0. | Angle to clamp view to the right. Defaults to 180. | Angle to clamp view to the left. Defaults to 180. | Angle to clamp view to the top. Defaults to 180. | Angle to clamp view to the bottom. Defaults to 180. | true/false: Whether the player is to collide with geo, preventing the player from entering solid (but will try to keep the player as close as possible to the parent)
+playerlinktodelta	m	1	8	92	entity	linkto_entity,tag?,view_fraction?,right_arc?,left_arc?,top_arc?,bottom_arc?,use_tag_angles?	The entity to attach the player to. | The tag to attach the player to. | How much the change in the tag's rotation effects the players view. Defaults to 0. | Angle to clamp view to the right. Defaults to 180. | Angle to clamp view to the left. Defaults to 180. | Angle to clamp view to the top. Defaults to 180. | Angle to clamp view to the bottom. Defaults to 180. | Determines how the player's view will be tilted. 'False' (default) means that the orientation of the tag when the player is linked will appear flat to the player. Any rotation from that orientation will tilt the player's view. 'True' means that only a tag angles of (0,0,0) will appear flat to the player. Any rotation from (0,0,0) will tilt the player's view.
+playerlinkweaponviewtodelta	m	3	8	5	entity		
+playerlinktoabsolute	m	1	2	3	entity	lockto_entity,tag?	The entity to attach the player to | The tag to attach the player to
+playerlinktoblend	m	3	9	74	entity		
+playerlinkedoffsetenable	m	0	0	5	entity		
+playerlinkedoffsetdisable	m				entity		
+lerpviewangleclamp	m	7	7	44	entity		
+geteye	m	0	0	244	entity		
+istouching	m	0	1	241	entity	touched_entity	The entity that is to be tested against
+stoploopsound	m	0	1	52	entity		
+stopsounds	m	0	1	38	entity		
+playrumbleonentity	m	1	1	91	entity	rumble_name	The name of the rumble to play
+playrumblelooponentity	m	1	1	17	entity	rumble_name	The name of the rumble to play
+stoprumble	m	1	1	12	entity	rumble_name	The name of the rumble to stop
+delete	m	0	0	1338	entity		
+setmodel	m	1	1	721	entity	model_name	The name of the model to set this entity to
+laseron	m	0	0	2	entity		
+laseroff	m	0	0	2	entity		
+laseraltviewon	m	0	0	1	entity		
+laseraltviewoff	m				entity		
+thermalvisionon	m	0	0	5	entity		
+thermalvisionoff	m	0	0	6	entity		
+thermalvisionfofoverlayon	m	0	0	5	entity		
+thermalvisionfofoverlayoff	m	0	0	6	entity		
+setcontents	m	1	1	38	entity	contents	an integer describing the contents of this entity
+makeusable	m	0	0	40	entity		
+makeunusable	m	0	0	31	entity		
+setcursorhint	m	1	1	20	entity	hint	one of the following strings: "HINT_NOICON", "HINT_ACTIVATE", "HINT_HEALTH", "HINT_FRIENDLY"
+sethintstring	m	1	1	55	entity	string	The string to use for a hint near a usable entity
+forceusehinton	m	1	1	4	entity		
+forceusehintoff	m	0	0	3	entity		
+makesoft	m				entity		
+makehard	m				entity		
+willneverchange	m	0	0	7	entity		
+startfiring	m	0	0	20	entity		
+stopfiring	m	0	0	15	entity		
+isfiringturret	m	0	0	12	entity		
+startbarrelspin	m	0	0	3	entity		
+stopbarrelspin	m	0	0	3	entity		
+getbarrelspinrate	m	0	0	6	entity		
+shootturret	m	0	0	14	entity		
+getturretowner	m	0	0	17	entity		
+setsentryowner	m	1	1	8	entity		
+setsentrycarried	m	1	1	9	entity		
+setturretminimapvisible	m	1	1	6	entity		
+settargetentity	m	1	2	73	entity	target	the turret target
+cleartargetentity	m	0	1	20	entity		
+getturrettarget	m	1	1	7	entity		
+setplayerspread	m	1	1	3	entity	spread	The spread of the turret in degrees
+setaispread	m	1	1	9	entity	spread	The spread of the turret in degrees
+setsuppressiontime	m	1	1	1	entity	supression_time	The time that the turret will supress an unseen enemy in seconds
+setconvergencetime	m	1	2	34	entity	convergence_time,type?	The time that the turret takes to converge in seconds | the type of convergence. Can be either 'pitch' or 'yaw'. If not set then the default is 'yaw'
+setturretteam	m	1	1	14	entity	team	The turret's "team" (string) either "axis" or "allies"
+maketurretsolid	m	0	0	2	entity		
+maketurretoperable	m				entity		
+maketurretinoperable	m	0	0	8	entity		
+setturretaccuracy	m				entity		
+setrightarc	m	1	1	4	entity	angle	The right arc in degrees
+setleftarc	m	1	1	4	entity	angle	The left arc in degrees
+settoparc	m	1	1	2	entity	angle	The top arc in degrees
+setbottomarc	m	1	1	6	entity	angle	The bottom arc in degrees
+setautorotationdelay	m	1	1	1	entity		
+setdefaultdroppitch	m	1	1	18	entity	pitch	yaw of the turret (side to side) in degrees.
+restoredefaultdroppitch	m	0	0	3	entity		
+turretfiredisable	m	0	0	4	entity		
+turretfireenable	m	0	0	4	entity		
+setturretmodechangewait	m	1	1	2	entity		
+usetriggerrequirelookat	m	0	0	6	entity		
+getstance	m	0	0	28	entity		
+setstance	m	1	1	29	entity		
+itemweaponsetammo	m	2	4	17	entity	clip_ammo,reserve_ammo,alt_weapon?	The amount of ammo in the clip. | The amount of ammo not in the clip. | Pass zero to set ammo for the primary weapon. Pass 1 to set ammo for the alt weapon. The default is 0.
+getammocount	m	1	1	10	entity	weapon_name	The weapon name.
+gettagorigin	m	1	1	324	entity	tagname	The name of the tag
+gettagangles	m	1	1	133	entity	tagname	The name of the tag
+shellshock	m	2	3	67	entity	shellshockname,duration,overrideCheat?	 | duration in seconds. The duration must be between 0 and 60 seconds. | Certain player cheats can disable this function, set this true to force the issue.
+stunplayer	m	1	1	4	entity		
+stopshellshock	m	0	0	6	entity		
+fadeoutshellshock	m				entity		
+setdepthoffield	m	6	6	15	entity	near_start,near_end,far_start,far_end,near_blur,far_blur	Before this distance, near depth of field is maximally blurry | After this distance, near depth of field is perfectly in focus | Before this distance, far depth of field is perfectly in focus | After this distance, far depth of field is maximally blurry | Maximal blur radius for near depth of field, in pixels at 640x480 | Maximal blur radius for far depth of field, in pixels at 640x480
+setviewmodeldepthoffield	m	2	2	2	entity	start,end	Before this distance, depth of field is maximally blurry | After this distance, depth of field is perfectly in focus
+setmotionblurmovescale	m				entity		
+setmotionblurturnscale	m				entity		
+setmotionblurzoomscale	m				entity		
+viewkick	m	2	2	9	entity	force,source	The force of the kick, from 0 to 127 | (a point) the source of the kick
+localtoworldcoords	m	1	1	16	entity	local_coordinate	The point in local coordinates
+getentitynumber	m	0	0	41	entity		
+enablegrenadetouchdamage	m	0	0	2	entity		
+disablegrenadetouchdamage	m				entity		
+enableaimassist	m	0	0	5	entity		
+disableaimassist	m	0	0	2	entity		
+radiusdamage	m	4	7	119	entity	origin,range,max_damage,min_damage,arg?	The centre of the damage. | The radius of the damage done. | The maximum damage done. This will be done to objects close to the origin | The minimum damage done. This will be done to objects at the edge of the damage sphere. | 1 : [attacker] The attacker. Defaults to world.
+detonate	m	0	1	11	entity	newowner?	The player who will be the attacker if the grenade does damage to another player. If not specified, will be the original owner of the grenade.
+damageconetrace	m	1	2	6	entity		
+sightconetrace	m	1	2	14	entity	sight_position,ignore_entity?	The point the sight starts at | An entity to ignore when doing the traces
+missile_settargetent	m	1	2	23	entity		
+missile_settargetpos	m	1	1	2	entity		
+missile_cleartarget	m	0	0	2	entity		
+missile_setflightmodedirect	m	0	0	5	entity		
+missile_setflightmodetop	m	0	0	8	entity		
+getlightintensity	m	0	0	19	entity		
+setlightintensity	m	0	1	113	entity	intensity	A new value for the intensity of the light. 1 is fullbright, but values can be larger than 1.
+isragdoll	m	0	0	7	entity		
+setmovespeedscale	m	1	1	52	entity	scale	The amount to scale player movement
+cameralinkto	m	2	2	3	entity		
+cameraunlink	m	0	0	6	entity		
+controlslinkto	m	1	1	3	entity		
+controlsunlink	m	0	0	6	entity		
+getplayersetting	m	1	1	1	entity		
+getlocalplayerprofiledata	m	1	1	39	entity		
+setlocalplayerprofiledata	m	2	2	25	entity		
+remotecamerasoundscapeon	m	0	0	2	entity		
+remotecamerasoundscapeoff	m	0	0	3	entity		
+radarjamon	m	0	0	3	entity		
+radarjamoff	m	0	0	3	entity		
+setmotiontrackervisible	m	1	1	1	entity		
+getmotiontrackervisible	m				entity		
+worldpointinreticle_circle	m	3	3	16	entity		
+getpointinbounds	m	3	3	13	entity		
+transfermarkstonewscriptmodel	m				entity		
+alternatescenecameralinkto	m	3	3	1	entity		
+alternatescenecameraunlink	m	0	0	1	entity		
+setwatersheeting	m	2	2	7	entity		
+setweaponhudiconoverride	m	2	2	8	entity		
+getweaponhudiconoverride	m				entity		
+setempjammed	m	1	1	6	entity		
+getviewmodel	m	0	0	1	entity		
+fragbuttonpressed	m	0	0	5	entity		
+secondaryoffhandbuttonpressed	m	0	0	2	entity		
+getcurrentweaponclipammo	m	0	0	5	entity		
+setvelocity	m	1	1	6	entity	player_velocity	The player's velocity (a vector)
+getplayerviewheight	m	0	0	2	entity		
+getnormalizedmovement	m	0	0	12	entity		
+giveweapon	m	1	3	455	entity	weapon_name,variant?,akimbo?	The weapon name to give to the player. | The variant to use i.e. camo index | Give akimbo version of the weapon
+takeweapon	m	1	1	36	entity	weapon_name	The weapon name to take from the player
+takeallweapons	m	0	0	63	entity		
+getcurrentweapon	m	0	0	135	entity		
+getcurrentprimaryweapon	m	0	0	13	entity		
+getcurrentoffhand	m	0	0	2	entity		
+hasweapon	m	1	1	20	entity	weapon_name	The weapon name (a string)
+switchtoweapon	m	1	1	170	entity	weapon_name	The weapon name (a string)
+switchtoweaponimmediate	m	1	1	6	entity		
+switchtooffhand	m	1	1	2	entity	weapon_name	The weapon name (a string)
+givestartammo	m	1	1	4	entity	weapon_name	The weapon name (a string)
+givemaxammo	m	1	1	79	entity	weapon_name	The weapon name (a string)
+getfractionstartammo	m				entity	weapon_name	The weapon name (a string)
+getfractionmaxammo	m	1	1	9	entity	weapon_name	The weapon name (a string)
+isdualwielding	m	0	0	2	entity		
+isreloading	m	0	0	2	entity		
+isswitchingweapon	m	0	0	1	entity		
+setorigin	m	1	1	86	entity	player_origin	The player's origin (a point)
+getvelocity	m	0	0	26	entity		
+setplayerangles	m	1	1	101	entity	player_angles	The player's angles in degrees.
+getplayerangles	m	0	0	138	entity		
+usebuttonpressed	m	0	0	35	entity		
+attackbuttonpressed	m	0	0	31	entity		
+adsbuttonpressed	m	0	0	9	entity		
+meleebuttonpressed	m	0	0	8	entity		
+playerads	m	0	0	18	entity		
+isonground	m	0	0	33	entity		
+isusingturret	m	0	0	3	entity		
+setviewmodel	m	1	1	199	entity	viewmodel_name	: A viewmodel (string)
+setoffhandprimaryclass	m	1	1	5	entity		
+getoffhandprimaryclass	m				entity		
+setoffhandsecondaryclass	m	1	1	87	entity	name	Either "smoke" or "flash"
+getoffhandsecondaryclass	m	0	0	1	entity		
+beginlocationselection	m	3	3	2	entity	location_selector,selector_size?	Name of the material to use as a cursor on the map. Must be precached with precacheLocationSelector() | The radius of the cursor material in world units. Cannot be larger than the entire south-to-north span of the minimap. If not specified, will be 15% of the south-to-north span of the minimap.
+endlocationselection	m	0	0	3	entity		
+disableweapons	m	0	0	63	entity		
+enableweapons	m	0	0	52	entity		
+disableoffhandweapons	m	0	0	12	entity		
+enableoffhandweapons	m	0	0	13	entity		
+disableweaponswitch	m	0	0	10	entity		
+enableweaponswitch	m	0	0	9	entity		
+openpopupmenu	m	1	1	31	entity		
+openpopupmenunomouse	m				entity		
+closepopupmenu	m	0	1	21	entity		
+openmenu	m	1	1	18	entity	menu	: A string. The name of the menu to open
+closemenu	m	1	1	3	entity		
+freezecontrols	m	1	1	126	entity	freeze_state	: true if the player's controls are frozen, false otherwise.
+disableusability	m	0	0	3	entity		
+enableusability	m	0	0	3	entity		
+setreverb	m	5	5	1	entity	priority,room_type,dry_level?,wet_level?,fade_time?	: Valid priorities are "snd_enveffectsprio_level", or "snd_enveffectsprio_shellshock". | : string describing the type of reverb. | : a float from 0 (no source sound) to 1 (full source sound) | : a float from 0 (no effect) to 1 (full effect) | : in seconds and modifies drylevel and wetlevel.
+deactivatereverb	m	2	2	1	entity	priority,fade_time?	: Valid priorities are "snd_enveffectsprio_level" or "snd_enveffectsprio_shellshock". | : the time spent fading to the next lowest active reverb priority level in seconds.
+setchannelvolumes	m				entity	priority,shock_name,fade_time?	: Valid priorities are "snd_channelvolprio_holdbreath", "snd_channelvolprio_pain", or "snd_channelvolprio_shellshock". | : string describing the name of the .shock file w/ the channel volumes values to use. | : in seconds.
+deactivatechannelvolumes	m				entity	priority,fade_time?	: Valid priorities are "snd_channelvolprio_holdbreath", "snd_channelvolprio_pain", or "snd_channelvolprio_shellshock". | : the time spent fading to the next lowest active channelvol priority level in seconds.
+playlocalsound	m	1	3	101	entity	sound_name,notification_string?,stoppable_flag?	: The name of the sound to play. | If present, the sound will notify this string on this player when done. (Single player only) | If present and true, then this sound can be interrupted by another playlocalsound command with notification string. It is a script error for a playsound that does not have this flag set to get interrupted by another playlocalsound with notify, or for a playlocalsound with notify that does not have this flag set to interrupt another playlocalsound with notify. (Single player only)"
+stoplocalsound	m	1	1	11	entity	sound_name	: The name of the sound to stop.
+setweaponammoclip	m	2	3	45	entity	weapon_name,ammunition	: (string) The weapon name for this weapon. | : (integer) The amount of ammunition in the clip.
+setweaponammostock	m	2	2	47	entity	weapon_name,ammunition	: (string) The weapon name for this weapon. | : (integer) The amount of ammunition in the stockpile.
+getweaponammoclip	m	1	2	41	entity	weapon_name	: (string) The weapon name for this weapon.
+getweaponammostock	m	1	1	34	entity	weapon_name	: (string) The weapon name for this weapon.
+anyammoforweaponmodes	m	1	1	1	entity	weapon_name	: (string) The weapon name for this weapon.
+setclientdvar	m	2	3	54	entity	dvarName,value	: The name of a dvar. Valid dvar names: "cg_drawhud". | : The the value to which the dvar will be set
+setclientdvars	m	2	14	16	entity	dvarName,value	: The name of a dvar. Valid dvar names: "cg_drawhud". | : The the value to which the dvar will be set
+allowads	m	1	1	6	entity	player_ads	: A boolean. true if the player can switch to ADS, and false otherwise.
+allowjump	m	1	1	28	entity	player_jump	: A boolean. True if the player can jump, and false otherwise
+allowsprint	m	1	1	44	entity	player_sprint	: A boolean. True if the player can sprint, and false otherwise
+setspreadoverride	m	1	1	3	entity	player_spread	: An integer. It will override all the spread values (min, max, stand, crouch, prone) no matter which weapon is in use.
+resetspreadoverride	m	0	0	2	entity		
+setactionslot	m	2	3	80	entity	slot_#,option_name,extra_parameter?	: 1 through 4, corresponding to bindings "+actionslot 1" through "+actionslot 4 | : valid choices are "weapon", "nightVision", "altMode", and "" (blank). | : Used by the "weapon" option, the name of the weapon to switch to.
+getweaponslistall	m	0	0	31	entity		
+getweaponslistprimaries	m	0	0	37	entity		
+getweaponslistoffhands	m	0	0	3	entity		
+getweaponslistitems	m	0	0	3	entity		
+getweaponslistexclusives	m	0	0	3	entity		
+getweaponslist	m	2	2	1	entity		
+canplayerplacesentry	m	0	0	2	entity		
+visionsetnakedforplayer	m	2	2	26	entity		
+visionsetnightforplayer	m				entity		
+visionsetmissilecamforplayer	m	1	2	3	entity		
+visionsetthermalforplayer	m	2	2	22	entity		
+visionsetpainforplayer	m				entity		
+setblurforplayer	m	2	2	33	entity		
+getplayerweaponmodel	m	0	0	2	entity		
+getplayerknifemodel	m	0	0	1	entity		
+notifyonplayercommand	m	2	2	29	entity		
+canmantle	m	0	0	4	entity		
+forcemantle	m	0	0	3	entity		
+ismantling	m	0	0	3	entity		
+playfx	m	2	4	272	entity	effect_id,position_of_effect,forward_vector?,up_vector?	The effect id returned by loadfx | The world position of the effect | The forward vector of the effect | The up vector of the effect
+player_recoilscaleon	m	1	1	1	entity		
+player_recoilscaleoff	m	0	0	1	entity		
+weaponlockstart	m	1	1	4	entity	entity	: An entity.
+weaponlockfinalize	m	1	3	7	entity	entity	: An entity.
+weaponlockfree	m	0	0	5	entity		
+weaponlocktargettooclose	m	1	1	13	entity	bool	: true or false.
+weaponlocknoclearance	m	1	1	4	entity	bool	: true or false.
+setrearviewrenderenabled	m	1	1	2	entity		
+setperk	m	2	2	5	entity	perk_name	the perk to give
+hasperk	m	2	2	5	entity	perk_name	the perk to check
+clearperks	m	0	0	1	entity		
+unsetperk	m	2	2	2	entity	perk_name	the perk to unset
+pingplayer	m	0	0	1	entity		
+buttonpressed	m	1	1	96	entity		
+sayall	m	1	1	1	entity	message	A localizable message to send to all players
+sayteam	m	1	1	1	entity	message	A localizable message to send to all players on the player's team.
+showscoreboard	m				entity		
+setspawnweapon	m	1	1	2	entity	weapon_name	The name of the weapon to spawn with
+dropitem	m	1	1	2	entity	item_name	the name of the item to drop
+dropscavengerbag	m	1	1	1	entity		
+finishplayerdamage	m	11	11	1	entity	Inflictor,Attacker,Damage,Damage_Flags,Means_Of_Death,Weapon,Direction,Hit_Loc,Offset_Time	The entity that causes the damage.(e.g. a turret) | The entity that is attacking. | Integer specifying the amount of damage done | Integer specifying flags that are to be applied to the damage | Integer specifying the method of death | The weapon number of the weapon used to inflict the damage | (vector) The direction of the damage | The location of the hit | The time offset for the damage
+suicide	m	0	0	6	entity		
+closeingamemenu	m	0	0	14	entity		
+iprintln	m	1	4	133	entity	text	text to be written
+iprintlnbold	m	1	2	183	entity	text	text to be written
+spawn	m	2	5	646	entity	classname,origin,flags?,radius?,height?	The name of the class to spawn (constant string) | The position where the entity is to be spawned (vector) | spawn flags (integer) | If the entity is a 'trigger_radius' entity then this is the radius of the trigger. Otherwise this parameter is invalid. | If the entity is a 'trigger_radius' entity then this is the height of the trigger. Otherwise this parameter is invalid.
+setentertime	m				entity		
+cloneplayer	m	1	1	1	entity	death_animation_duration	the duration of the death animation
+istalking	m				entity		
+allowspectateteam	m	2	2	30	entity	team,spectate	A string description of the team. Valid teams are 'axis', 'allies', 'none' or 'freelook' | A boolean value describing whether this player can spectate on this team.
+getguid	m	0	0	1	entity		
+getxuid	m	0	0	3	entity		
+ishost	m	0	0	9	entity		
+getspectatingplayer	m	0	0	1	entity		
+predictstreampos	m	2	2	2	entity		
+updatescores	m	0	0	3	entity		
+updatedmscores	m	0	0	2	entity		
+setrank	m	1	2	2	entity	rank_id,prestige_level?	 | 
+setcardtitle	m	1	1	1	entity		
+setcardicon	m	1	1	1	entity		
+setcardnameplate	m	1	1	1	entity		
+setcarddisplayslot	m	2	2	9	entity		
+kc_regweaponforfxremoval	m	1	1	1	entity		
+laststandrevive	m	0	0	1	entity		
+showhudsplash	m	2	3	2	entity		
+setspectatedefaults	m	2	2	2	entity		
+getthirdpersoncrosshairoffset	m	0	0	1	entity		
+moveto	m	2	4	327	entity	point,time,time?,time?	The point to move the entity to | The time to move the entity in seconds | The time spent accelerating | The time spent decelerating
+movex	m	2	4	4	entity	point,time,acceleration_time?,deceleration_time?	The x value to move the entity to, as a floating point number | The time to move the entity in seconds | The time spent accelerating in seconds | The time spent decelerating in seconds
+movey	m	3	3	2	entity	point,time,acceleration_time?,deceleration_time?	The y value to move the entity to, as a floating point number | The time to move the entity in seconds | The time spent accelerating in seconds | The time spent decelerating in seconds
+movez	m	2	4	28	entity	point,time,acceleration_time?,deceleration_time?	The z value to move the entity to, as a floating point number | The time to move the entity in seconds | The time spent accelerating in seconds | The time spent decelerating in seconds
+movegravity	m	2	2	22	entity	initial_velocity,time	The initial velocity to fling this entity at | The time to move the entity in seconds
+moveslide	m	3	3	3	entity		
+stopmoveslide	m				entity		
+rotateto	m	2	4	215	entity	angles,time,acceleration_time?,deceleration_time?	The new world angle to rotate to | The time to rotate in seconds | The time spent accelerating in seconds | The time spent decelerating in seconds
+rotatepitch	m	2	4	42	entity	pitch_angle,time,acceleration_time?,deceleration_time?	The new pitch angle in degrees | The time to rotate in seconds | The time spent accelerating in seconds | The time spent decelerating in seconds
+rotateyaw	m	2	4	79	entity	yaw_angle,time,acceleration_time?,deceleration_time?	The new yaw angle in degrees | The time to rotate in seconds | The time spent accelerating in seconds | The time spent decelerating in seconds
+rotateroll	m	2	4	50	entity	roll_angle,time,acceleration_time?,deceleration_time?	The new roll angle in degrees | The time to rotate in seconds | The time spent accelerating in seconds | The time spent decelerating in seconds
+addpitch	m	1	1	18	entity		
+addyaw	m	1	1	20	entity		
+addroll	m	1	1	15	entity		
+vibrate	m	4	4	3	entity	direction_vector,amplitude,period,time	The direction of the vibration | The amount of the vibration in degrees | The period of the vibration in seconds | The length of time of the vibration in seconds
+rotatevelocity	m	2	4	30	entity	rotate_velocity,time,acceleration_time?,deceleration_time?	The rotational velocity to rotate | The time to rotate in seconds | The time spent accelerating in seconds | The time spent decelerating in seconds
+solid	m	0	0	38	entity		
+notsolid	m	0	0	93	entity		
+setcandamage	m	1	1	109	entity	can_damage	The can damage flag
+setcanradiusdamage	m	1	1	3	entity		
+physicslaunchclient	m	2	2	27	entity		
+physicslaunchserver	m	2	2	2	entity		
+clonebrushmodeltoscriptmodel	m	1	1	1	entity		
+scriptmodelplayanim	m	1	1	2	entity		
+scriptmodelclearanim	m				entity		
+vehicle_teleport	m	2	2	29	entity		
+attachpath	m	1	1	31	entity	node_index	A node on the path to attach.
+getattachpos	m	1	1	1	entity	node_index	A node on the path to attach.
+startpath	m	0	1	37	entity	node_index	A node on the path to attach.
+setswitchnode	m	2	2	1	entity	source_node,dest_node	The switch source node | The switch destination node.
+setwaitspeed	m	1	1	1	entity	wait_speed	The wait speed for the vehicle.
+vehicle_finishdamage	m	12	12	6	entity		
+vehicle_setspeed	m	1	3	245	entity		
+vehicle_setspeedimmediate	m	1	3	59	entity		
+vehicle_rotateyaw	m				entity		
+vehicle_getspeed	m	0	0	70	entity		
+vehicle_getvelocity	m	0	0	16	entity		
+vehicle_getbodyvelocity	m	0	0	1	entity		
+vehicle_getsteering	m	0	0	6	entity		
+vehicle_getthrottle	m	0	0	3	entity		
+vehicle_turnengineoff	m	0	0	11	entity		
+vehicle_turnengineon	m	0	0	1	entity		
+getgoalspeedmph	m				entity		
+setacceleration	m	1	1	4	entity	acceleration	The acceleration of the vehicle in miles per hour per second
+setdeceleration	m	1	1	4	entity	deceleration	The deceleration of the vehicle in miles per hour per second
+resumespeed	m	1	1	43	entity	acceleration	The acceleration to apply to this vehicle in miles per hour per second.
+setyawspeed	m	2	4	23	entity	speed,acceleration,deceleration?,overshoot_percent?	The speed of the vehicle in angles per second | The acceleration of the vehicle in angles per second^2 | Deceleration. If not specified, set to be equal to acceleration | How much to over shoot goal yaw by. Default 0.1
+setmaxpitchroll	m	2	2	46	entity	pitch,roll	Max pitch angle | Max roll angle
+setairresistance	m	1	1	4	entity	max_air_resistance_speed	speed at which air resistance maxes out (MPH)
+setturningability	m	1	1	5	entity	turning_ability	Between 0.001 and 1.0. Defaults to 0.5
+setjitterparams	m	3	3	2	entity	range_vector,min_period?,max_period?	The jitter range vector. | Minimum time in seconds to switch jitter direction. Default 0.5 sec | Maximum time in seconds to switch jitter direction. Default 1.0 sec
+sethoverparams	m	3	3	19	entity	radius,speed?,accel?	The hovering range. | Speed to hover at (MPH) | Acceleration to hover at (MPH/s)
+joltbody	m	2	2	5	entity	jolt_position,intensity,speedFrac?,deceleration?	The position of the jolt | The intensity of the jolt | A speed fraction to apply to the jolt. Most be betweeon 0 and 1. | The deceleration to apply to this vehicle in miles per hour per second.
+freevehicle	m	0	0	4	entity		
+getwheelsurface	m	1	1	1	entity	wheel	The wheel position, can be 'front_left', 'front_right', 'back_left', 'back_right', 'middle_left', 'middle_right'
+getvehicleowner	m	0	0	4	entity		
+setvehiclelookattext	m	2	2	6	entity	lookat_text_line_1,lookat_text_line_2?	The unlocalized look at text for this vehicle. Line is green and usually a name | The localized look at text for this vehicle. Line is white and usually a type
+setvehicleteam	m	1	1	1	entity	team	The team name. Must be either "allies", "axis", or "none".
+setneargoalnotifydist	m	1	1	21	entity	dist	Distance to goal position
+setvehgoalpos	m	1	2	60	entity	goal_position,stop_at_goal?	The goal position | Whether the vehicle should slow down to stop at the goal position
+setgoalyaw	m	1	1	22	entity	yaw	The yaw direction of the target
+cleargoalyaw	m	0	0	10	entity		
+settargetyaw	m	1	1	18	entity	yaw	The yaw direction of the target
+cleartargetyaw	m	0	0	6	entity		
+setturrettargetvec	m	1	1	23	entity	target_position	The position of the target
+setturrettargetent	m	1	2	60	entity	target_entity,target_offset?	The target. | The target offset.
+clearturrettarget	m	0	0	18	entity		
+vehicle_canturrettargetpoint	m	1	3	9	entity		
+setlookatent	m	1	1	26	entity	entity	The target.
+clearlookatent	m	0	0	24	entity		
+setvehweapon	m	1	1	27	entity	weapon_name	
+fireweapon	m	0	4	92	entity	barrel_tag?,target_ent?,target_offset?	The tag name of the barrel to fire from. Passing in nothing or an empty string will default to use the vehicle's main turret. | A target entity for guided missiles | 
+vehicleturretcontrolon	m	1	1	1	entity		
+vehicleturretcontroloff	m	1	1	1	entity		
+isturretready	m	0	0	2	entity		
+vehicledriveto	m	2	2	10	entity		
+vehicle_dospawn	m	0	2	6	entity		
+vehicle_isphysveh	m	0	0	7	entity		
+vehphys_crash	m	0	1	7	entity		
+vehphys_launch	m	2	3	8	entity		
+vehphys_disablecrashing	m	0	0	15	entity		
+vehphys_enablecrashing	m	0	0	8	entity		
+vehphys_setspeed	m	1	1	9	entity		
+vehphys_setconveyorbelt	m	2	2	2	entity		
+freehelicopter	m				entity		
+vehicle_setspeed	m	1	3	245	entity		
+vehicle_getspeed	m	0	0	70	entity		
+resumespeed	m	1	1	43	entity	acceleration	The acceleration to apply to this vehicle in miles per hour per second.
+setyawspeed	m	2	4	23	entity	speed,acceleration,deceleration?,overshoot_percent?	The speed of the vehicle in angles per second | The acceleration of the vehicle in angles per second^2 | Deceleration. If not specified, set to be equal to acceleration | How much to over shoot goal yaw by. Default 0.1
+setmaxpitchroll	m	2	2	46	entity	pitch,roll	Max pitch angle | Max roll angle
+setturningability	m	1	1	5	entity	turning_ability	Between 0.001 and 1.0. Defaults to 0.5
+setairresistance	m	1	1	4	entity	max_air_resistance_speed	speed at which air resistance maxes out (MPH)
+sethoverparams	m	3	3	19	entity	radius,speed?,accel?	The hovering range. | Speed to hover at (MPH) | Acceleration to hover at (MPH/s)
+setneargoalnotifydist	m	1	1	21	entity	dist	Distance to goal position
+setvehgoalpos	m	1	2	60	entity	goal_position,stop_at_goal?	The goal position | Whether the vehicle should slow down to stop at the goal position
+setgoalyaw	m	1	1	22	entity	yaw	The yaw direction of the target
+cleargoalyaw	m	0	0	10	entity		
+settargetyaw	m	1	1	18	entity	yaw	The yaw direction of the target
+cleartargetyaw	m	0	0	6	entity		
+setlookatent	m	1	1	26	entity	entity	The target.
+clearlookatent	m	0	0	24	entity		
+setvehweapon	m	1	1	27	entity	weapon_name	
+fireweapon	m	0	4	92	entity	barrel_tag?,target_ent?,target_offset?	The tag name of the barrel to fire from. Passing in nothing or an empty string will default to use the vehicle's main turret. | A target entity for guided missiles | 
+setturrettargetvec	m	1	1	23	entity	target_position	The position of the target
+setturrettargetent	m	1	2	60	entity	target_entity,target_offset?	The target. | The target offset.
+clearturrettarget	m	0	0	18	entity		
+setvehicleteam	m	1	1	1	entity	team	The team name. Must be either "allies", "axis", or "none".
+setdamagestage	m	1	1	6	entity		
+vehicleturretcontrolon	m	1	1	1	entity		
+vehicleturretcontroloff	m	1	1	1	entity		
+settext	m	1	1	208	entity	text	A localized text reference
+clearalltextafterhudelem	m	0	0	3	entity		
+setshader	m	1	3	155	entity	materialname,width?,height?	A the name of the material to set | The width of the material. | The height of the material.
+settargetent	m	1	1	8	entity	entity	Entity to Target
+cleartargetent	m	0	0	2	entity		
+settimer	m	1	1	15	entity	time	The new timer time
+settimerup	m	1	1	1	entity	time	The new timer time
+settimerstatic	m				entity		
+settenthstimer	m	1	1	12	entity	time	The new timer time
+settenthstimerup	m	1	1	2	entity	time	The new timer time
+settenthstimerstatic	m	0	1	3	entity		
+setclock	m	5	5	1	entity	time,time,material,width?,height?	The new timer time in seconds to count down | The time in seconds represented by a full cycle of the hand, for instance a stopwatch would be 60s. | The material for the hud clock | The width of the material. | The height of the material.
+setclockup	m				entity	time,full_time,material,width?,height?	The new timer time in seconds to count up | The time in seconds represented by a full cycle of the hand, for instance a stopwatch would be 60s. | The material for the hud clock | The width of the material. | The height of the material.
+setvalue	m	1	1	141	entity	value	The value to set the element to
+setwaypoint	m	2	3	23	entity	constantSize,offscreenMaterialName?	boolean describing whether the hud element remains the same size | Material to draw when waypoint is offscreen.
+setwaypointedgestyle_rotatingicon	m	0	0	1	entity		
+setwaypointedgestyle_secondaryarrow	m				entity		
+setwaypointiconoffscreenonly	m	0	0	1	entity		
+fadeovertime	m	1	1	336	entity	time	The time to fade the element in seconds
+scaleovertime	m	3	3	26	entity	time,width,height	The time to scale the element in seconds | The new width of the material. | The new height of the material.
+moveovertime	m	1	1	34	entity	time	The time to move the element in seconds
+reset	m	1	1	1	entity		
+destroy	m	0	0	230	entity		
+setpulsefx	m	3	3	87	entity	speed,decayStart,decayDuration	Time (in milliseconds) each letter takes to type out. | Time to wait before starting the string's decay effect. | How long to spend decaying.
+setplayernamestring	m	1	1	10	entity	player	A player entity
+changefontscaleovertime	m	1	1	19	entity	time	The time to scale the element font in seconds
+getorigin	m	0	1	93	entity		
+useby	m	1	1	26	entity	using_entity	The entity that is using the other entity
+setstablemissile	m	1	1	3	entity	stablemissileflag	True if the entity shoots stable missiles
+playsound	m	0	3	527	entity	aliasname,notification_string?,stoppable_flag?	The sound alias to play | If present, the sound will notify this string on this entity when done. (Single player only) | If present and true, then this sound can be interrupted by another playsound command with notification string. It is a script error for a playsound that does not have this flag set to get interrupted by another playsound with notify, or for a playsound with notify that does not have this flag set to interrupt another playsound with notify. (Single player only)
+playsoundasmaster	m	1	3	5	entity	aliasname,notification_string?,stoppable_flag?	The sound alias to play | If present, the sound will notify this string on this entity when done. (Single player only) | If present and true, then this sound can be interrupted by another playsound command with notification string. It is a script error for a playsound that does not have this flag set to get interrupted by another playsound with notify, or for a playsound with notify that does not have this flag set to interrupt another playsound with notify. (Single player only)
+playsoundtoteam	m	2	3	6	entity	aliasname,teamname,ignoreplayer?	The sound alias to play | The team that will be able to hear the sound. Must be either 'axis' or 'allies'. | If present, this player will not hear the sound.
+playsoundtoplayer	m	2	2	2	entity	aliasname,player	The sound alias to play | The player that will be able to hear the sound.
+playloopsound	m	1	2	75	entity	aliasname	The sound alias to play
+getnormalhealth	m	0	0	2	entity		
+setnormalhealth	m	1	1	11	entity	health	The new normal health
+show	m	0	0	197	entity		
+hide	m	0	0	365	entity		
+playerhide	m	0	0	2	entity		
+showtoplayer	m	1	1	14	entity	player	The player to show the entity to.
+enableplayeruse	m	1	1	11	entity		
+disableplayeruse	m	1	1	12	entity		
+setmode	m	1	1	85	entity	mode	The turret mode. Possible modes are "auto_ai", "manual", "manual_ai" and "auto_nonai
+getmode	m	0	0	3	entity		
+placespawnpoint	m	0	0	1	entity		
+setteamfortrigger	m	1	1	6	entity	team_name	The name of the team that the trigger will respond to. Must be either 'axis', 'allies' or 'none'
+clientclaimtrigger	m	1	1	1	entity	trigger	A trigger entity.
+clientreleasetrigger	m	1	1	1	entity	trigger	A trigger entity.
+releaseclaimedtrigger	m	0	0	1	entity		
+getplayerdata	m	1	6	49	entity		
+setplayerdata	m	2	5	32	entity		
+isusingonlinedataoffline	m	0	0	1	entity		
+isitemunlocked	m	1	1	24	entity		
+getrandomloot	m	1	1	1	entity		
+createlootmail	m	1	1	2	entity		
+getrestedtime	m	0	0	1	entity		
+sendleaderboards	m				entity		
+logstring	m	1	1	37	entity		
+isonladder	m	0	0	1	entity		
+ismantling	m	0	0	3	entity		
+startragdoll	m	0	1	29	entity	rig_index?	Index of the ragdoll rig to use. Defaults to 0.
+getcorpseanim	m	0	0	2	entity		
+playerforcedeathanim	m	5	5	1	entity		
+startac130	m	0	0	1	entity		
+stopac130	m	0	0	1	entity		

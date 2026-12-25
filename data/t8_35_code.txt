@@ -1,0 +1,19 @@
+# written by tools/acts_tables.py from atian-cod-tools by ate47 (gpl-3.0), src/core/acts/tools/gsc/opcodes/gsc_opcodes_t8_35.hpp, PLATFORM_PC
+Abort 0x0
+Nop 0x1
+Breakpoint 0x2
+AutoBreakpoint 0x3
+ErrorBreakpoint 0x4
+WatchBreakpoint 0x5
+NotifyBreakpoint 0x6
+ThreadEndBreakpoint 0x7
+EvalLocalVariableCachedDebug 0x8
+EvalLocalVariableRefCachedDebug 0x9
+PushVar 0xa
+PushEntityVar 0xb
+ClearParams 0xc
+CheckClearParams 0xd
+PreScriptCall 0xe
+CallBuiltinFunction 0xf
+CallBuiltinMethod 0x10
+End 0x11

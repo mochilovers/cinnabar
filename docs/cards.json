@@ -1,0 +1,5 @@
+{
+  "cards": [
+    { "kind": "banner", "name": "banner", "title": "cinnabar", "lead": "gsc compiler & decompiler for call of duty", "facts": ["thirteen games", "fastfiles", "compiled lua"], "piece": "orb", "look": "dusk", "seed": 12 }
+  ]
+}

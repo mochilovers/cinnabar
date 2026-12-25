@@ -1,0 +1,395 @@
+# written by tools/docs.py from GSCLSP by Lierrmm and mjkzy (mit), GSCLSP.Core/data/iw5_builtins.json
+precacheturret	f	1	1				
+spawnturret	f	3	4				
+isdefined	f	1	1				
+isstring	f	1	1				
+setdvar	f	2	2				
+setdynamicdvar	f	2	2				
+setdvarifuninitialized	f	2	2				
+getdvar	f	1	2				
+getdvarint	f	1	2				
+getdvarfloat	f	1	2				
+getdvarvector	f	1	1				
+gettime	f	0	0				
+getanimlength	f	1	1				
+animhasnotetrack	f	2	2				
+getnotetracktimes	f	2	2				
+spawn	f	2	5				
+spawnloopingsound	f	2	2				
+bullettrace	f	3	4				
+bullettracepassed	f	4	4				
+sighttracepassed	f	4	5				
+physicstrace	f	2	2				
+playerphysicstrace	f	2	4				
+getgroundposition	f	4	4				
+getnorthyaw	f	0	0				
+setslowmotion	f	3	3				
+randomint	f	1	1				
+randomfloat	f	1	1				
+randomintrange	f	2	2				
+randomfloatrange	f	2	2				
+sin	f	1	1				
+cos	f	1	1				
+acos	f	1	1				
+int	f	1	1				
+float	f	1	1				
+abs	f	1	1				
+min	f	2	2				
+max	f	2	2				
+floor	f	1	1				
+ceil	f	1	1				
+sqrt	f	1	1				
+clamp	f	3	3				
+angleclamp180	f	1	1				
+vectorfromlinetopoint	f	3	3				
+pointonsegmentnearesttopoint	f	3	3				
+distance	f	2	2				
+distance2d	f	2	2				
+distancesquared	f	2	2				
+length	f	1	1				
+lengthsquared	f	1	1				
+vectordot	f	2	2				
+vectornormalize	f	1	1				
+vectortoangles	f	1	1				
+vectortoyaw	f	1	1				
+anglestoup	f	1	1				
+anglestoright	f	1	1				
+anglestoforward	f	1	1				
+issubstr	f	2	2				
+getsubstr	f	2	3				
+tolower	f	1	1				
+strtok	f	2	2				
+stricmp	f	2	2				
+ambientstop	f	1	1				
+precachemodel	f	1	1				
+precacheshellshock	f	1	1				
+precacheitem	f	1	1				
+precacheshader	f	1	1				
+precachestring	f	1	1				
+precachemenu	f	1	1				
+precacherumble	f	1	1				
+precachelocationselector	f	1	1				
+precacheleaderboards	f	1	1				
+precacheheadicon	f	1	1				
+precachefxontag	f	2	2				
+precachetag	f	1	1				
+loadfx	f	1	1				
+playfx	f	2	4				
+playfxontag	f	3	3				
+stopfxontag	f	3	3				
+playloopedfx	f	6	6				
+spawnfx	f	2	4				
+triggerfx	f	1	2				
+playfxontagforclients	f	4	4				
+physicsexplosionsphere	f	4	4				
+setexpfog	f	7	14				
+isexplosivedamagemod	f	1	1				
+radiusdamage	f	4	7				
+glassradiusdamage	f	4	4				
+earthquake	f	4	4				
+weaponfiretime	f	1	1				
+weaponclipsize	f	1	1				
+weaponinheritsperks	f	1	1				
+weapontype	f	1	1				
+weaponclass	f	1	1				
+weaponinventorytype	f	1	1				
+weaponmaxammo	f	1	1				
+weaponaltweaponname	f	1	1				
+getvehiclenode	f	2	2				
+getvehiclenodearray	f	2	2				
+precachevehicle	f	1	1				
+spawnvehicle	f	6	6				
+vehicle_getspawnerarray	f	0	0				
+playrumbleonposition	f	2	2				
+soundexists	f	1	1				
+setminimap	f	5	5				
+setthermalbodymaterial	f	1	1				
+getarraykeys	f	1	1				
+sortbydistance	f	2	2				
+tablelookup	f	4	4				
+tablelookupbyrow	f	3	3				
+tablelookupistring	f	4	4				
+tablelookuprownum	f	3	3				
+getmissileowner	f	1	1				
+magicbullet	f	3	4				
+averagepoint	f	1	1				
+averagenormal	f	1	1				
+iprintlnbold	f	1	2				
+logstring	f	1	1				
+getent	f	1	2				
+getentarray	f	0	2				
+spawnplane	f	3	5				
+spawnstruct	f	0	0				
+spawnhelicopter	f	5	5				
+isalive	f	1	1				
+isspawner	f	1	1				
+missile_createattractorent	f	3	3				
+playsoundatpos	f	2	2				
+precachesound	f	1	1				
+newhudelem	f	0	0				
+newclienthudelem	f	1	1				
+newteamhudelem	f	1	1				
+precachefxteamthermal	f	2	2				
+isplayer	f	1	1				
+setwinningteam	f	1	1				
+getteamscore	f	1	1				
+setteamscore	f	2	2				
+setclientnamemode	f	1	1				
+getteamplayersalive	f	1	1				
+logprint	f	1	1				
+obituary	f	4	4				
+positionwouldtelefrag	f	1	1				
+canspawn	f	1	1				
+precachestatusicon	f	1	1				
+precacheminimapicon	f	1	1				
+precachempanim	f	1	1				
+map_restart	f	1	1				
+exitlevel	f	1	1				
+makedvarserverinfo	f	2	2				
+setplayerteamrank	f	3	3				
+endparty	f	0	0				
+setteamradar	f	2	2				
+getteamradar	f	1	1				
+setteamradarstrength	f	2	2				
+getuavstrengthmin	f	0	0				
+getuavstrengthmax	f	0	0				
+getuavstrengthlevelneutral	f	0	0				
+getuavstrengthlevelshowenemyfastsweep	f	0	0				
+getuavstrengthlevelshowenemydirectional	f	0	0				
+blockteamradar	f	1	1				
+unblockteamradar	f	1	1				
+setmatchdata	f	2	6				
+getmatchdata	f	1	5				
+sendmatchdata	f	0	0				
+setmatchdatadef	f	1	1				
+setmatchclientip	f	2	2				
+setmatchdataid	f	0	0				
+setclientmatchdata	f	2	4				
+getclientmatchdata	f	1	1				
+setclientmatchdatadef	f	1	1				
+sendclientmatchdata	f	0	0				
+getbuildversion	f	0	0				
+getbuildnumber	f	0	0				
+getsystemtime	f	0	0				
+getmatchrulesdata	f	2	8				
+isusingmatchrulesdata	f	0	0				
+kick	f	1	2				
+issplitscreen	f	0	0				
+setmapcenter	f	1	1				
+setgameendtime	f	1	1				
+visionsetnaked	f	2	2				
+visionsetnight	f	1	1				
+visionsetmissilecam	f	1	1				
+visionsetthermal	f	1	1				
+visionsetpain	f	1	2				
+endlobby	f	0	0				
+setac130ambience	f	1	1				
+getmapcustom	f	1	1				
+updateskill	f	4	4				
+spawnsighttrace	f	3	3				
+incrementcounter	f	2	2				
+objective_delete	f	1	1				
+objective_state	f	2	2				
+objective_icon	f	2	2				
+objective_position	f	2	2				
+objective_onentity	f	2	2				
+objective_team	f	2	2				
+objective_player	f	2	2				
+objective_playerteam	f	2	2				
+objective_playerenemyteam	f	2	2				
+attachshieldmodel	m	2	2		entity		
+detach	m	2	2		entity		
+detachshieldmodel	m	2	2		entity		
+moveshieldmodel	m	3	3		entity		
+detachall	m	0	0		entity		
+getattachsize	m	0	0		entity		
+getattachmodelname	m	1	1		entity		
+getattachtagname	m	1	1		entity		
+hidepart	m	1	1		entity		
+showpart	m	1	1		entity		
+linkto	m	1	4		entity		
+unlink	m	0	0		entity		
+islinked	m	0	0		entity		
+playerlinkto	m	1	1		entity		
+playerlinkweaponviewtodelta	m	7	8		entity		
+playerlinkedoffsetenable	m	0	0		entity		
+playerlinkedsetviewznear	m	1	1		entity		
+playerlinkedsetusebaseangleforviewclamp	m	1	1		entity		
+geteye	m	0	0		entity		
+istouching	m	1	1		entity		
+stoploopsound	m	0	1		entity		
+playrumbleonentity	m	1	1		entity		
+stoprumble	m	1	1		entity		
+delete	m	0	0		entity		
+setmodel	m	1	1		entity		
+laseron	m	0	0		entity		
+laseroff	m	0	0		entity		
+thermalvisionon	m	0	0		entity		
+thermalvisionoff	m	0	0		entity		
+thermalvisionfofoverlayon	m	0	0		entity		
+thermalvisionfofoverlayoff	m	0	0		entity		
+autospotoverlayon	m	0	0		entity		
+autospotoverlayoff	m	0	0		entity		
+setcontents	m	1	1		entity		
+makeusable	m	0	0		entity		
+makeunusable	m	0	0		entity		
+setcursorhint	m	1	1		entity		
+sethintstring	m	1	1		entity		
+forceusehinton	m	1	1		entity		
+forceusehintoff	m	0	0		entity		
+willneverchange	m	0	0		entity		
+isfiringturret	m	0	0		entity		
+remotecontrolturret	m	1	1		entity		
+remotecontrolturretoff	m	1	1		entity		
+shootturret	m	0	0		entity		
+setsentryowner	m	1	1		entity		
+setsentrycarrier	m	1	1		entity		
+setturretminimapvisible	m	1	2		entity		
+settargetentity	m	1	2		entity		
+cleartargetentity	m	0	0		entity		
+getturrettarget	m	1	1		entity		
+setturretteam	m	1	1		entity		
+maketurretsolid	m	0	0		entity		
+maketurretinoperable	m	0	0		entity		
+setrightarc	m	1	1		entity		
+setleftarc	m	1	1		entity		
+settoparc	m	1	1		entity		
+setbottomarc	m	1	1		entity		
+setdefaultdroppitch	m	1	1		entity		
+turretfiredisable	m	0	0		entity		
+turretfireenable	m	0	0		entity		
+setturretmodechangewait	m	1	1		entity		
+getstance	m	0	0		entity		
+setstance	m	1	1		entity		
+itemweaponsetammo	m	3	4		entity		
+getammocount	m	1	1		entity		
+gettagorigin	m	1	1		entity		
+gettagangles	m	1	1		entity		
+shellshock	m	2	2		entity		
+stunplayer	m	1	1		entity		
+stopshellshock	m	0	0		entity		
+setdepthoffield	m	6	6		entity		
+viewkick	m	2	2		entity		
+getentitynumber	m	0	0		entity		
+getentityvelocity	m	0	0		entity		
+enablegrenadetouchdamage	m	0	0		entity		
+radiusdamage	m	4	7		entity		
+detonate	m	0	1		entity		
+damageconetrace	m	1	2		entity		
+sightconetrace	m	1	2		entity		
+missile_settargetent	m	1	1		entity		
+missile_settargetpos	m	1	1		entity		
+missile_setflightmodedirect	m	0	0		entity		
+getlightintensity	m	0	0		entity		
+setlightintensity	m	1	1		entity		
+isragdoll	m	0	0		entity		
+setmovespeedscale	m	1	1		entity		
+cameralinkto	m	2	2		entity		
+cameraunlink	m	0	1		entity		
+controlslinkto	m	1	1		entity		
+controlsunlink	m	0	0		entity		
+makevehiclesolidcapsule	m	3	3		entity		
+remotecontrolvehicle	m	1	1		entity		
+remotecontrolvehicleoff	m	1	1		entity		
+isfiringvehicleturret	m	0	0		entity		
+remotecamerasoundscapeoff	m	0	0		entity		
+radarjamon	m	0	0		entity		
+radarjamoff	m	0	0		entity		
+worldpointinreticle_circle	m	3	3		entity		
+getpointinbounds	m	3	3		entity		
+setweaponhudiconoverride	m	2	2		entity		
+setempjammed	m	1	1		entity		
+isitemunlocked	m	1	1		entity		
+getplayerdata	m	1	6		entity		
+setplayerdata	m	2	5		entity		
+buttonpressed	m	1	1		entity		
+sayall	m	1	1		entity		
+sayteam	m	1	1		entity		
+setspawnweapon	m	1	1		entity		
+dropitem	m	1	1		entity		
+dropscavengerbag	m	1	1		entity		
+finishplayerdamage	m	11	11		entity		
+suicide	m	0	0		entity		
+closeingamemenu	m	0	0		entity		
+iprintln	m	1	3		entity		
+iprintlnbold	m	1	2		entity		
+spawn	m	2	5		entity		
+cloneplayer	m	1	1		entity		
+allowspectateteam	m	2	2		entity		
+getguid	m	0	0		entity		
+getxuid	m	0	0		entity		
+ishost	m	0	0		entity		
+getspectatingplayer	m	0	0		entity		
+predictstreampos	m	2	2		entity		
+updatescores	m	0	0		entity		
+updatedmscores	m	0	0		entity		
+setrank	m	1	2		entity		
+setcardtitle	m	1	1		entity		
+setcardicon	m	1	1		entity		
+setcardnameplate	m	1	1		entity		
+setcarddisplayslot	m	2	2		entity		
+kc_regweaponforfxremoval	m	1	1		entity		
+laststandrevive	m	0	0		entity		
+setspectatedefaults	m	2	2		entity		
+getthirdpersoncrosshairoffset	m	0	0		entity		
+disableweaponpickup	m	0	0		entity		
+enableweaponpickup	m	0	0		entity		
+issplitscreenplayer	m	0	0		entity		
+issplitscreenplayerprimary	m	0	0		entity		
+movegravity	m	2	2		entity		
+rotateto	m	2	4		entity		
+rotatepitch	m	2	2		entity		
+rotateyaw	m	2	4		entity		
+rotateroll	m	2	4		entity		
+addpitch	m	1	1		entity		
+addyaw	m	1	1		entity		
+addroll	m	1	1		entity		
+rotatevelocity	m	2	4		entity		
+solid	m	0	0		entity		
+notsolid	m	0	0		entity		
+setcandamage	m	1	1		entity		
+setcanradiusdamage	m	1	1		entity		
+physicslaunchclient	m	2	2		entity		
+physicslaunchserver	m	2	2		entity		
+clonebrushmodeltoscriptmodel	m	1	1		entity		
+scriptmodelplayanim	m	1	1		entity		
+attachpath	m	1	1		entity		
+startpath	m	1	1		entity		
+vehicle_finishdamage	m	12	12		entity		
+vehicle_setspeed	m	2	3		entity		
+vehicle_getspeed	m	0	0		entity		
+setyawspeed	m	2	4		entity		
+setmaxpitchroll	m	2	2		entity		
+setturningability	m	1	1		entity		
+sethoverparams	m	3	3		entity		
+setneargoalnotifydist	m	1	1		entity		
+setvehgoalpos	m	1	2		entity		
+setgoalyaw	m	1	1		entity		
+cleargoalyaw	m	0	0		entity		
+settargetyaw	m	1	1		entity		
+cleartargetyaw	m	0	0		entity		
+setturrettargetent	m	1	2		entity		
+vehicle_canturrettargetpoint	m	1	3		entity		
+setlookatent	m	1	1		entity		
+clearlookatent	m	0	0		entity		
+setvehweapon	m	1	1		entity		
+fireweapon	m	0	4		entity		
+vehicleturretcontrolon	m	1	1		entity		
+vehicleturretcontroloff	m	1	1		entity		
+dospawn	m	2	2		entity		
+setdamagestate	m	1	1		entity		
+clearalltextafterhudelem	m	0	0		entity		
+setshader	m	3	3		entity		
+settargetent	m	1	1		entity		
+cleartargetent	m	0	0		entity		
+settimer	m	1	1		entity		
+settenthstimer	m	1	1		entity		
+setvalue	m	1	1		entity		
+setwaypoint	m	1	4		entity		
+fadeovertime	m	1	1		entity		
+scaleovertime	m	3	3		entity		
+moveovertime	m	1	1		entity		
+destroy	m	0	0		entity		
+setpulsefx	m	3	3		entity		
+setplayernamestring	m	1	1		entity		
+changefontscaleovertime	m	1	1		entity		

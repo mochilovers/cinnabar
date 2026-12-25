@@ -1,0 +1,25 @@
+[package]
+name = "cinnabar"
+version = "0.4.6"
+edition = "2024"
+description = "call of duty gsc compiler and decompiler: iw5 to iw9, s1, s2, s4, h1, h2, mwiii, black ops 6 and 7"
+license = "GPL-3.0-only"
+readme = "README.md"
+repository = "https://github.com/mochilovers/cinnabar"
+keywords = ["gsc", "call-of-duty", "compiler", "decompiler", "modding"]
+categories = ["command-line-utilities", "compilers"]
+publish = false
+
+[workspace]
+members = ["hellea"]
+
+[dependencies]
+hellea = { path = "hellea" }
+
+[profile.dev]
+opt-level = 1
+
+[profile.release]
+lto = "fat"
+codegen-units = 1
+strip = true
