@@ -1,10 +1,8 @@
 # cinnabar
 
-<img src="images/icon.png" width="96" align="right" alt="cinnabar's icon: a pixel girl holding a crystal ball">
+<img src="images/icon.png" width="96" align="right" alt="cinnabar's icon (pixel girl holding a crystal ball)">
 
-> Call of Duty gsc compiler and decompiler: scripts to bytecode and back, for 13 games, in one exe.
-
-![cinnabar](images/docs/banner.png)
+A high-performance Call of Duty `.gsc` compiler and decompiler written in Rust.
 
 ## Contents
 
@@ -20,10 +18,9 @@
 
 ## What it does
 
-- **Compiles.** The same bytes as gsc-tool for the iw games, and as acts for mwiii and black ops 6 and 7.
-- **Decompiles.** One script or a whole folder, on every thread, back to gsc.
-- **Checks.** Mistakes with their line and column, nothing written, fast enough for every keystroke.
-- **Reads fastfiles.** Takes the scripts out of a `.ff` where nothing locks it.
+- **Compiling & decompiling:** cinnabar is based off [gsc-tool](https://github.com/xensik/gsc-tool) for every game before IW9. for JUP, T10 (BO6), and SAT (BO7), [ates](https://github.com/ate47/atian-cod-tools) was used. cinnabar produces byte-identical compiled GSC, making it work in the engine(s) as expected.
+- **Checks:** Mistakes with their line and column, nothing written, fast enough for every keystroke.
+- **Reads fastfiles.** Takes the scripts out of `.ff` *(if available)*.
 - **Reads compiled lua.** Havok script and luajit chunks as listings, from the library.
 - **Knows a workspace.** Definitions, uses, problems across files and renames, for editors, from the library.
 
@@ -40,7 +37,7 @@ cd cinnabar
 cargo build --release
 ```
 
-The exe is `target/release/cinnabar.exe`. It runs on its own, with nothing beside it.
+The exe is `target/release/cinnabar.exe` and runs on its own.
 
 ## Quick start
 
@@ -58,20 +55,21 @@ A loader that runs `acts gscc` can run `cinnabar gscc` with the same arguments. 
 
 | game | `-g` | compiles | decompiles |
 | --- | --- | --- | --- |
-| modern warfare 3 (2011) | `iw5` | yes | yes |
-| ghosts | `iw6` | yes | yes |
-| advanced warfare | `s1` | yes | yes |
-| infinite warfare | `iw7` | yes | yes |
-| modern warfare remastered | `h1` | yes | yes |
-| wwii | `s2` | yes | yes |
-| modern warfare 2 campaign remastered | `h2` | yes | yes |
-| modern warfare 2019 | `iw8` | yes | yes |
-| vanguard | `s4` | yes | yes |
-| modern warfare ii (2022) | `iw9` | yes | yes |
-| modern warfare iii (2023) | `mwiii` | yes | yes |
-| black ops 6 | `bo6`, `bo6_v1` | yes | yes |
-| black ops 7 | `bo7` | yes | yes |
-| black ops 3, black ops 4, cold war | | no | yes, not yet tried on real files |
+| modern warfare 3 (2011) | `iw5` | ✅ | ✅ |
+| ghosts | `iw6` | ✅ | ✅ |
+| advanced warfare | `s1` | ✅ | ✅ |
+| infinite warfare | `iw7` | ✅ | ✅ |
+| modern warfare remastered | `h1` | ✅ | ✅ |
+| wwii | `s2` | ✅ | ✅ |
+| modern warfare 2 campaign remastered | `h2` | ✅ | ✅ |
+| modern warfare 2019 | `iw8` | ✅ | ✅ |
+| vanguard | `s4` | ✅ | ✅ |
+| modern warfare ii (2022) | `iw9` | ✅ | ✅ |
+| modern warfare iii (2023) | `mwiii` | ✅ | ✅ |
+| black ops 6 | `bo6`, `bo6_v1` | ✅ | ✅ |
+| black ops 7 | `bo7` | ✅ | ✅ |
+
+⚠ T7, T8, and T9 is planned and can decompile as of now, but may not work.
 
 ## As a library
 
@@ -109,28 +107,12 @@ cargo test --workspace
 
 The code has no comments; the reasons are in `docs/`.
 
-## Docs
-
-| doc | about |
-| --- | --- |
-| [docs/api.md](docs/api.md) | the library and every command and flag |
-| [docs/iw.md](docs/iw.md) | the iw games, and where cinnabar differs from gsc-tool |
-| [docs/mwiii.md](docs/mwiii.md) | mwiii and black ops 6 and 7, and where cinnabar differs from acts |
-| [docs/decompiler.md](docs/decompiler.md) | what a decompile writes, and what does not come back |
-| [docs/objects.md](docs/objects.md) | black ops 3, black ops 4 and cold war |
-| [docs/fastfiles.md](docs/fastfiles.md) | which fastfiles are read |
-| [docs/lua.md](docs/lua.md) | compiled lua |
-| [docs/sense.md](docs/sense.md) | the workspace and the problems it finds |
-| [docs/source.md](docs/source.md) | where each part and table comes from |
-| [docs/testing.md](docs/testing.md) | how each part is checked |
-
 ## Credits
 
-- [xensik](https://github.com/xensik/gsc-tool) - gsc-tool, which the iw games are ported from
-- [ate47](https://github.com/ate47/atian-cod-tools) - atian-cod-tools (acts), which mwiii, black ops, lua and fastfiles are ported from
+- [xensik](https://github.com/xensik/gsc-tool) - gsc-tool, which the IW-based games are ported from
+- [ate47](https://github.com/ate47/atian-cod-tools) - atian-cod-tools (acts), which mwiii, black ops 6/7, lua and fastfiles are ported from
 - [Lierrmm](https://github.com/Lierrmm/GSCLSP) & [mjkzy](https://github.com/mjkzy) - GSCLSP, which the workspace is ported from
-- [nengine](https://github.com/mochilovers/nengine) - the vanguard builtin tables
 
 ## License
 
-cinnabar is **gpl-3.0**, as gsc-tool is: see [LICENSE](LICENSE). The licenses of the other projects it takes from are in [licenses/](licenses).
+cinnabar is **GPL-3.0** (see [LICENSE](LICENSE)). The licenses of third-party projects are in [licenses/](licenses).
