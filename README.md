@@ -4,6 +4,8 @@
 
 A high-performance Call of Duty `.gsc` compiler and decompiler written in Rust.
 
+<img src="images/docs/usage.png" width="436" alt="cinnabar in a terminal: a script compiled for mwiii, a mistake found at its line, a folder decompiled">
+
 ## What it does
 
 - **Compiling & decompiling:** cinnabar is based off [gsc-tool](https://github.com/xensik/gsc-tool) for every game before IW9. for JUP, T10 (BO6), and SAT (BO7), [ates](https://github.com/ate47/atian-cod-tools) was used. cinnabar produces byte-identical compiled GSC, making it work in the engine(s) as expected.
