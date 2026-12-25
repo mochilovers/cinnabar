@@ -4,28 +4,13 @@
 
 A high-performance Call of Duty `.gsc` compiler and decompiler written in Rust.
 
-## Contents
-
-- [What it does](#what-it-does)
-- [Install](#install)
-- [Quick start](#quick-start)
-- [Games](#games)
-- [As a library](#as-a-library)
-- [Working on cinnabar](#working-on-cinnabar)
-- [Docs](#docs)
-- [Credits](#credits)
-- [License](#license)
-
 ## What it does
 
 - **Compiling & decompiling:** cinnabar is based off [gsc-tool](https://github.com/xensik/gsc-tool) for every game before IW9. for JUP, T10 (BO6), and SAT (BO7), [ates](https://github.com/ate47/atian-cod-tools) was used. cinnabar produces byte-identical compiled GSC, making it work in the engine(s) as expected.
 - **Checks:** Mistakes with their line and column, nothing written, fast enough for every keystroke.
-- **Reads fastfiles.** Takes the scripts out of `.ff` *(if available)*.
+- **Reads fastfiles.** Takes the scripts out of `.ff` *(if available, no game files included)*.
 - **Reads compiled lua.** Havok script and luajit chunks as listings, from the library.
 - **Knows a workspace.** Definitions, uses, problems across files and renames, for editors, from the library.
-
-> [!NOTE]
-> Nothing locked is opened. An encrypted fastfile or string is said to be so and left alone. No game files are included.
 
 ## Install
 
