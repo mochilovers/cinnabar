@@ -4,6 +4,8 @@
 
 A high-performance Call of Duty `.gsc` compiler and decompiler written in Rust.
 
+<img src="images/docs/usage.png" width="436" alt="cinnabar in a terminal: a script compiled for mwiii, a mistake found at its line, a folder decompiled">
+
 ## What it does
 
 - Compiles and decompiles GSC. Every game before IW9 is based on [gsc-tool](https://github.com/xensik/gsc-tool). JUP, T10 (BO6) and SAT (BO7) are based on [ates](https://github.com/ate47/atian-cod-tools). The compiled GSC is byte-identical to theirs, so it works in the games as expected.
