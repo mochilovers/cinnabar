@@ -14,7 +14,7 @@ pub fn source(spec: &Spec, compiled: &Compiled) -> Result<String, String>
         let mut funcs = disassemble_source(spec, compiled).map_err(|f| f.said)?;
         if funcs.is_empty() && !compiled.bytecode.is_empty()
         {
-            return Err("its stack names no function: not this game's script".into());
+            return Err("not a script for this game, the stack names no function".into());
         }
         let program = decompile(spec, &mut funcs).map_err(|f| f.said)?;
         Ok(printer::dump(spec, &program))
@@ -89,7 +89,7 @@ impl Item
         match self
         {
             Item::Expr(e) => Ok(e),
-            _ => Err(Fault::bare("decompiler: expected a value on the stack")),
+            _ => Err(Fault::bare("decompiler expected a value on the stack")),
         }
     }
 }
@@ -121,7 +121,7 @@ struct Decompiler<'a>
 
 fn bug(what: &str) -> Fault
 {
-    Fault::bare(format!("decompiler: {what}"))
+    Fault::bare(format!("decompiler bug, {what}"))
 }
 
 fn operand_str(inst: &Inst, at: usize) -> Done<&str>

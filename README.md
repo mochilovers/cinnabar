@@ -6,11 +6,11 @@ A high-performance Call of Duty `.gsc` compiler and decompiler written in Rust.
 
 ## What it does
 
-- **Compiling & decompiling:** cinnabar is based off [gsc-tool](https://github.com/xensik/gsc-tool) for every game before IW9. for JUP, T10 (BO6), and SAT (BO7), [ates](https://github.com/ate47/atian-cod-tools) was used. cinnabar produces byte-identical compiled GSC, making it work in the engine(s) as expected.
-- **Checks:** Mistakes with their line and column, nothing written, fast enough for every keystroke.
-- **Reads fastfiles.** Takes the scripts out of `.ff` *(if available, no game files included)*.
-- **Reads compiled lua.** Havok script and luajit chunks as listings, from the library.
-- **Knows a workspace.** Definitions, uses, problems across files and renames, for editors, from the library.
+- Compiles and decompiles GSC. Every game before IW9 is based on [gsc-tool](https://github.com/xensik/gsc-tool). JUP, T10 (BO6) and SAT (BO7) are based on [ates](https://github.com/ate47/atian-cod-tools). The compiled GSC is byte-identical to theirs, so it works in the games as expected.
+- Checks scripts for mistakes and gives the line and column of each one. It writes no files and is fast enough to run on every keystroke.
+- Takes scripts out of `.ff` fastfiles (no game files included).
+- Lists compiled lua (havok script and luajit), from the library.
+- Finds definitions, uses and problems across a whole workspace and renames functions, for editors, from the library.
 
 ## Install
 
@@ -34,7 +34,7 @@ cinnabar decompile Scripts -o dump
 cinnabar zone mp_alien_town.ff -o out
 ```
 
-A loader that runs `acts gscc` can run `cinnabar gscc` with the same arguments. Every flag: [docs/api.md](docs/api.md).
+A loader that runs `acts gscc` can run `cinnabar gscc` with the same arguments. Every flag is listed in [docs/api.md](docs/api.md).
 
 ## Games
 
@@ -54,7 +54,7 @@ A loader that runs `acts gscc` can run `cinnabar gscc` with the same arguments. 
 | black ops 6 | `bo6`, `bo6_v1` | ✅ | ✅ |
 | black ops 7 | `bo7` | ✅ | ✅ |
 
-⚠ T7, T8, and T9 is planned and can decompile as of now, but may not work.
+⚠ T7, T8 and T9 support is planned. They can be decompiled now, but it may not work.
 
 ## As a library
 
@@ -81,22 +81,22 @@ cargo test --workspace
 | `src/front/` | the iw games' lexer, preprocessor and parser |
 | `src/iw/` | the iw games' compiler, disassembler and decompiler |
 | `src/jup/` | mwiii and black ops 6 and 7 |
-| `src/acts/` | the decompiler mwiii and the black ops games share |
+| `src/acts/` | the decompiler shared by mwiii and the black ops games |
 | `src/objects/` | black ops 3, black ops 4 and cold war objects |
 | `src/zone/` | fastfiles |
 | `src/luac/` | compiled lua |
 | `src/sense/` | the workspace |
-| `hellea/` | oodle blocks, decoded without oodle |
+| `hellea/` | an oodle decoder |
 | `data/` | opcode, builtin and token tables, written by `tools/` |
-| `tests/` | scripts and the output they are held to |
+| `tests/` | test scripts and their expected output |
 
-The code has no comments; the reasons are in `docs/`.
+The code has no comments. The explanations are in `docs/`.
 
 ## Credits
 
-- [xensik](https://github.com/xensik/gsc-tool) - gsc-tool, which the IW-based games are ported from
-- [ate47](https://github.com/ate47/atian-cod-tools) - atian-cod-tools (acts), which mwiii, black ops 6/7, lua and fastfiles are ported from
-- [Lierrmm](https://github.com/Lierrmm/GSCLSP) & [mjkzy](https://github.com/mjkzy) - GSCLSP, which the workspace is ported from
+- [xensik](https://github.com/xensik/gsc-tool) made gsc-tool, which the IW-based games are ported from
+- [ate47](https://github.com/ate47/atian-cod-tools) made atian-cod-tools (acts), which mwiii, black ops 6/7, lua and fastfiles are ported from
+- [Lierrmm](https://github.com/Lierrmm/GSCLSP) & [mjkzy](https://github.com/mjkzy) made GSCLSP, which the workspace is ported from
 
 ## License
 

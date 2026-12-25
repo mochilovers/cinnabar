@@ -95,7 +95,7 @@ fn a_ghosts_zone_gives_its_scripts_and_their_source_inside_the_folder_alone()
     let ran = run(&["zone", file.to_str().unwrap()]);
     let said = String::from_utf8_lossy(&ran.stdout);
     assert!(
-        ran.status.success() && said.contains("IWffu100 version 0x235, ghosts, 3 scripts") && said.contains("wrote 2 scripts"),
+        ran.status.success() && said.contains("found 3 scripts") && said.contains("IWffu100 version 0x235 (ghosts)") && said.contains("wrote 2 scripts"),
         "{said}"
     );
     let out = dir.join("mp_alien_town");
@@ -110,7 +110,7 @@ fn a_ghosts_zone_gives_its_scripts_and_their_source_inside_the_folder_alone()
         );
     }
     assert!(!dir.join("escape.gscbin").exists() && !Path::new(env!("CARGO_TARGET_TMPDIR")).join("escape.gscbin").exists());
-    assert!(String::from_utf8_lossy(&ran.stderr).contains("climbs out"));
+    assert!(String::from_utf8_lossy(&ran.stderr).contains("leaves the output folder"));
     let mut short = ghosts(&holds);
     short.truncate(short.len() - 9);
     std::fs::write(&file, short).unwrap();

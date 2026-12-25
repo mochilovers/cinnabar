@@ -728,7 +728,7 @@ fn what_is_not_an_object_or_is_cut_short_fails_in_words()
     assert!(read(b"not a script at all", None).is_err());
     let mut other = t8_or_t9(0x36);
     other[7] = 0x40;
-    assert!(read(&other, None).unwrap_err().contains("isn't one cinnabar reads"));
+    assert!(read(&other, None).unwrap_err().contains("is not supported"));
     let bytes = t8_or_t9(0x36);
     for cut in (0..bytes.len()).step_by(5)
     {

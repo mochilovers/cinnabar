@@ -86,14 +86,14 @@ pub(super) fn read(bytes: &[u8]) -> Result<Chunk<'_>, String>
     let head = at.take(4)?;
     if head[..3] != *b"\x1bLJ"
     {
-        return Err("not luajit bytecode: no \\x1bLJ at its start".into());
+        return Err("not luajit bytecode, it doesn't start with \\x1bLJ".into());
     }
     let version = head[3];
     match version
     {
         2 => {}
         0x80.. => {}
-        1 => return Err("luajit 2.0's bytecode (version 1): only 2.1's is read".into()),
+        1 => return Err("luajit 2.0 bytecode isn't supported, only 2.1".into()),
         v => return Err(format!("luajit bytecode version {v}, where 2.1's is 2")),
     }
     let flags = uleb(&mut at)?;
@@ -114,7 +114,7 @@ pub(super) fn read(bytes: &[u8]) -> Result<Chunk<'_>, String>
         let start = at.at;
         if at.left() == 0
         {
-            return Err(format!("no end mark at {start:#x}: cut short"));
+            return Err(format!("cut short, no end mark at {start:#x}"));
         }
         let len = uleb(&mut at)?;
         if len == 0

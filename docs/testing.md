@@ -1,7 +1,5 @@
 # Testing
 
-> how each part is held to gsc-tool, to acts' source, and to files built byte by byte
-
 ## Contents
 
 - [Against gsc-tool](#against-gsc-tool)
@@ -11,48 +9,42 @@
 
 ## Against gsc-tool
 
-`tools/oracle/build.sh` builds gsc-tool's `old_code` branch from source (g++ 13's `<format>`
-stands in for fmt) with a small driver, `tools/oracle/oracle.cpp`, giving s4 the same tables
-cinnabar uses. `tests/golden.txt` holds its output for each corpus script, game and build
-as a length and an fnv-1a hash, and `cargo test` checks cinnabar against all 96 (iw8, iw9 and s4; the older games
-are [their own](#older-games)). While
-porting, the two were also run side by side on thousands of random mutations of the
-corpus and on generated scripts heavy with brackets, pointers and tuples: every one
-compiled to the same bytes or failed with the same words at the same place, but for the
-rows of [where it differs from gsc-tool](iw.md#where-it-differs-from-gsc-tool).
+`tools/oracle/build.sh` builds gsc-tool's `old_code` branch with a small driver (`tools/oracle/oracle.cpp`), using g++
+13's `<format>` in place of fmt and giving s4 the same tables cinnabar uses. `tests/golden.txt` stores its output for
+each test script, game and build as a length and an fnv-1a hash. `cargo test` checks cinnabar against all 96 (iw8, iw9
+and s4, with older games [below](#older-games)). While porting, both were also run on thousands of random mutations of
+the test scripts and on generated scripts full of brackets, pointers and tuples. Every one gave the same bytes or the
+same error at the same position, apart from the [known differences](iw.md#where-it-differs-from-gsc-tool).
 
 ```text
 cargo test --workspace
 ```
 
-`tests/decompile.rs` holds the decompiler's round trip of every corpus script, each shape a decompiler easily gets
-wrong read back as gsc-tool writes it, each place gsc-tool's own decompiler reads wrong compiled back to the same
-bytes, mutated bytes that must come back without a panic, and scripts nested as deep as the compiler takes. While
-porting, 1000 generated scripts went through the same round trip for each game: 2928 of 3000 compiles came back
-byte for byte, the rest the rows of the [decompiler's own table](decompiler.md#iw8-iw9-and-s4).
+`tests/decompile.rs` round trips every test script through the decompiler. It also covers shapes that decompilers often
+get wrong, places where gsc-tool's decompiler is wrong, mutated bytes (which must not panic) and the deepest nesting
+the compiler accepts. While porting, 1000 generated scripts were round tripped per game. 2928 of 3000 compiles matched
+byte for byte, and the rest are covered by the [decompiler's table](decompiler.md#iw8-iw9-and-s4).
 
-`tests/command.rs` runs the command line's reads: a ghosts `.gscbin` decompiled to source that compiles to its own
-bytecode, its listing, refused with no game; a ghosts fastfile made byte by byte (a script named by its path, one by
-its number, one whose name climbs out) written into its folder with each script's source, and refused cut short.
+`tests/command.rs` tests the command line. It decompiles a ghosts `.gscbin` and recompiles the source to the same
+bytecode, lists it, checks that it is refused without a game, and unpacks a hand built ghosts fastfile (with a script
+named by path, one by number and one whose name leaves the folder), including a truncated copy.
 
 ## Older games
 
-`tools/oracle/older.sh` builds gsc-tool's `main` branch at `1ce127f1` with a driver of its own,
-`tools/oracle/older.cpp`: each older game's pc engine, compiled, listed and decompiled as main does it. cinnabar's
-tables for those games come from the same checkout (`tools/tables.py --old`), so the two read the same names.
-`tools/oracle/golden_older.py` writes `tests/golden_older.txt` from it: for each script of `tests/corpus` and
-`tests/older` (main's own rules, which iw8, iw9 and s4 refuse), each older game and both builds, the length and
-fnv-1a 64 of the bytecode, stack and devmap, or main's words where it refuses one, at its line and column. `cargo
-test` holds cinnabar to all 280.
+`tools/oracle/older.sh` builds gsc-tool's `main` branch at `1ce127f1` with another driver (`tools/oracle/older.cpp`),
+which compiles, lists and decompiles with each older game's pc engine. cinnabar's tables for these games come from the
+same checkout (`tools/tables.py --old`), so both use the same names. `tools/oracle/golden_older.py` writes
+`tests/golden_older.txt` from it. For each script in `tests/corpus` and `tests/older` (which uses main-only rules that
+iw8, iw9 and s4 reject), every older game and both builds, it stores the length and fnv-1a 64 of the bytecode, stack and
+devmap, or main's error with its line and column. `cargo test` checks all 280.
 
 ```text
 tools/oracle/older.sh <gsc-tool main checkout> <build folder>
 python3 tools/oracle/golden_older.py <build folder>
 ```
 
-`tests/decompile.rs` holds every older game's round trip of the same scripts, and the shapes main's own decompiler
-reads wrong, each compiled back to its bytes. While porting, these were checked too. They are the games' own scripts, so they are not in the
-repo:
+`tests/decompile.rs` also round trips these scripts for every older game, including the shapes main's decompiler gets
+wrong. While porting, the games' own scripts were checked too. They are not in the repo.
 
 - main's own iw5 sources (its `test/data/raw/iw5`, 173 scripts), compiled by both for every older game and build:
   each the same bytes for iw5, and for every other game the same bytes or refused by both, where the script uses a
@@ -62,9 +54,8 @@ repo:
 
 ## mwiii
 
-cinnabar is compared with acts itself ([mwiii](mwiii.md#checked-against-acts)): every
-mwiii corpus script gives acts' bytes, but for the byte acts picks at random for `!`. Black ops 6 keeps acts' own
-output as its fixtures:
+cinnabar is compared with acts itself ([mwiii](mwiii.md#checked-against-acts)). Every mwiii test script gives acts'
+bytes, except the byte acts picks at random for `!`. The black ops 6 tests keep acts' output:
 
 - `tests/bo6.rs`: five scripts of `tests/corpus_bo6` and four of `tests/corpus_jup`, on both maps where acts compiles
   them, each the same bytes as the `.gscc` acts wrote beside it, and its decompile compiled back to them; what acts
@@ -83,7 +74,7 @@ To make a fixture again, compile with acts beside the script:
 without the local set fold ([why](mwiii.md#black-ops-7)):
 `acts gscc -g bo7 -p bo7 --name custom_scripts/<file> -o <name>.bo7 <file>`.
 
-The rest was checked from acts' source before acts could be run:
+The rest was checked against acts' source before acts could be run:
 
 - unit tests on the constants each part takes from acts: the 8b opcode bytes, the hashes (two names acts' own source lists by hash,
   `getfirstarraykey` and `getnextarraykey`, come out the same), the integer forms, the
@@ -109,7 +100,7 @@ The rest was checked from acts' source before acts could be run:
 
 ## Compiled lua and fastfiles
 
-Neither is proven on a real game file yet:
+Neither has been tested on a real game file yet.
 
 - luajit: `tests/luac/demo.lua` and `kinds.lua` compiled by luajit 2.1 with `luajit -b` (stripped, as games keep
   them) and `-bg`, and beside each the listing `luajit -bl` gave: every instruction line is held to luajit's own,

@@ -57,7 +57,7 @@ fn parse_args() -> Result<Args, String>
             _ if arg.starts_with("-D") => defines.push(cinnabar::define_of(&arg[2..]).ok_or("-D needs a name")?),
             _ if arg.starts_with('-') => return Err(format!("unknown flag '{arg}'")),
             _ if file.is_none() => file = Some(PathBuf::from(arg)),
-            _ => return Err(format!("one file at a time, not '{arg}'")),
+            _ => return Err(format!("too many files, '{arg}' is extra")),
         }
     }
     let game = match platform
@@ -181,7 +181,7 @@ fn main() -> ExitCode
     {
         (true, game) if game.acts() =>
         {
-            eprintln!("--raw is for the iw games; an acts .gscc is one file");
+            eprintln!("--raw only works with the iw games");
             return ExitCode::from(2);
         }
         (true, _) => vec![
@@ -235,7 +235,7 @@ fn read_back_script(bytes: &[u8], game: Option<Game>, asm: bool) -> Option<Resul
         {
             let game = game
                 .filter(|game| !game.acts())
-                .ok_or("a .gscbin says nothing of its game: -g <game>")?;
+                .ok_or("a .gscbin needs -g <game>")?;
             match asm
             {
                 true => Ok(cinnabar::disassemble(&compiled, game)),
@@ -246,7 +246,7 @@ fn read_back_script(bytes: &[u8], game: Option<Game>, asm: bool) -> Option<Resul
         {
             let game = game
                 .filter(|game| !game.acts())
-                .ok_or("a .gscbin says nothing of its game: -g <game>")?;
+                .ok_or("a .gscbin needs -g <game>")?;
             let compiled = carve::compiled(bytes)?;
             match asm
             {
@@ -262,16 +262,16 @@ fn read_back_script(bytes: &[u8], game: Option<Game>, asm: bool) -> Option<Resul
             Game::Jup,
         ),
         (Some(Kind::Object(..)), _, false) => cinnabar::objects::decompile(bytes),
-        (Some(Kind::Lua), _, false) => Err("compiled lua is read into a listing alone: --asm".into()),
+        (Some(Kind::Lua), _, false) => Err("compiled lua needs --asm".into()),
         (Some(_), _, true) => carve::listing(bytes),
-        (None, None, _) => Err("not a compiled script cinnabar reads".into()),
+        (None, None, _) => Err("not a supported compiled script".into()),
     };
-    Some(std::panic::catch_unwind(read).unwrap_or_else(|_| Err("it does not read as that game's script".into())))
+    Some(std::panic::catch_unwind(read).unwrap_or_else(|_| Err("not a valid script for that game".into())))
 }
 
 fn read_back(bytes: &[u8], game: Option<Game>, asm: bool) -> Result<String, String>
 {
-    read_back_script(bytes, game, asm).unwrap_or_else(|| Err("not a compiled script cinnabar reads".into()))
+    read_back_script(bytes, game, asm).unwrap_or_else(|| Err("not a supported compiled script".into()))
 }
 
 fn decompile(args: &Args) -> ExitCode
@@ -348,7 +348,7 @@ fn decompile_folder(args: &Args) -> ExitCode
     let Some(out) = &args.out
     else
     {
-        eprintln!("{}: a folder is decompiled into another: -o <folder>", args.file.display());
+        eprintln!("decompiling a folder needs -o <folder>");
         return ExitCode::from(2);
     };
     let files = files_under(&args.file);
@@ -372,7 +372,7 @@ fn decompile_folder(args: &Args) -> ExitCode
             let Ok(bytes) = std::fs::read(file)
             else
             {
-                eprintln!("{}: not read", file.display());
+                eprintln!("couldn't read {}", file.display());
                 failed.fetch_add(1, Ordering::Relaxed);
                 continue;
             };
@@ -416,9 +416,9 @@ fn decompile_folder(args: &Args) -> ExitCode
     }
     let (read, failed) = (read.into_inner(), failed.into_inner());
     println!(
-        "{}: {read} of {} scripts decompiled into {}",
-        args.file.display(),
+        "decompiled {read} of {} scripts from {} into {}",
         read + failed,
+        args.file.display(),
         out.display()
     );
     match failed
@@ -450,36 +450,36 @@ fn zone(args: &Args) -> ExitCode
     let Some(head) = cinnabar::zone::head(&bytes)
     else
     {
-        eprintln!("{}: not a fastfile cinnabar reads", args.file.display());
+        eprintln!("{} is not a supported fastfile", args.file.display());
         return ExitCode::from(1);
     };
     let said = format!(
         "{} version {:#x}{}",
         head.magic,
         head.version,
-        head.game.map(|game| format!(", {game}")).unwrap_or_default()
+        head.game.map(|game| format!(" ({game})")).unwrap_or_default()
     );
     let zone = match std::panic::catch_unwind(|| cinnabar::zone::unpack(&bytes))
-        .unwrap_or_else(|_| Err("its blocks do not read as its head says".into()))
+        .unwrap_or_else(|_| Err("the blocks don't match the header".into()))
     {
         Ok(zone) => zone,
         Err(why) =>
         {
-            eprintln!("{}: {said}, {why}", args.file.display());
+            eprintln!("couldn't unpack {}, {said}, {why}", args.file.display());
             return ExitCode::from(1);
         }
     };
     let game = args.game.or_else(|| head.game.and_then(Game::from_name));
     let out = args.out.clone().unwrap_or_else(|| args.file.with_extension(""));
     let scripts = std::panic::catch_unwind(|| cinnabar::zone::scripts(&zone, &head)).unwrap_or_default();
-    println!("{}: {said}, {} scripts", args.file.display(), scripts.len());
+    println!("found {} scripts in {}, {said}", scripts.len(), args.file.display());
     let (mut written, mut sourced) = (0, 0);
     for (name, bytes) in &scripts
     {
         let Some(path) = kept(name).map(|path| out.join(path))
         else
         {
-            eprintln!("{name}: a name that climbs out of the folder, left");
+            eprintln!("skipped {name}, its path leaves the output folder");
             continue;
         };
         if let Some(parent) = path.parent()
@@ -506,6 +506,6 @@ fn zone(args: &Args) -> ExitCode
             Err(why) => eprintln!("{name}: {why}"),
         }
     }
-    println!("wrote {written} scripts into {}, {sourced} as source", out.display());
+    println!("wrote {written} scripts into {} and decompiled {sourced}", out.display());
     ExitCode::SUCCESS
 }

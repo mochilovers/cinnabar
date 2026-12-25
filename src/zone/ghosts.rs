@@ -51,7 +51,7 @@ pub(super) fn unpack(bytes: &[u8], head: &Head) -> Result<Vec<u8>, String>
     {
         Some(Packed::Stored) => stream.into_owned(),
         Some(Packed::Zlib) => inflate::zlib(&stream, ZONE_MOST)?,
-        Some(other) => return Err(format!("packed a way ghosts' are not ({})", other.word())),
+        Some(other) => return Err(format!("ghosts doesn't use this packing ({})", other.word())),
         None => return Err("its header is cut short".into()),
     };
     let said = u64_at(&zone, 0).ok_or("its zone is cut short")?;
@@ -59,7 +59,7 @@ pub(super) fn unpack(bytes: &[u8], head: &Head) -> Result<Vec<u8>, String>
     match said == held && zone.len() >= ZONE_HEAD
     {
         true => Ok(zone),
-        false => Err(format!("its zone says it holds {said} bytes and holds {held}")),
+        false => Err(format!("the zone says it holds {said} bytes but holds {held}")),
     }
 }
 

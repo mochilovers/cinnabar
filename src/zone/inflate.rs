@@ -197,7 +197,7 @@ impl Code
             first = (first + count) << 1;
             code <<= 1;
         }
-        Err("deflate code no table holds".into())
+        Err("unknown deflate code".into())
     }
 }
 
@@ -366,7 +366,7 @@ pub(crate) fn deflate(data: &[u8], most: usize) -> Result<(Vec<u8>, usize), Stri
                 let (literals, distances) = dynamic(&mut bits)?;
                 codes(&mut bits, &literals, &distances, &mut out, most)?;
             }
-            _ => return Err("deflate block of the kind kept back".into()),
+            _ => return Err("reserved deflate block type".into()),
         }
         if last
         {
@@ -490,7 +490,7 @@ mod tests
             }
         }
         assert!(deflate(&[0x03, 0x00], 10).is_ok());
-        assert!(deflate(&[0x07], 10).unwrap_err().contains("kept back"));
+        assert!(deflate(&[0x07], 10).unwrap_err().contains("reserved"));
         let noise: Vec<u8> = (0..4096u32).map(|n| (n.wrapping_mul(2654435761) >> 11) as u8).collect();
         let _ = deflate(&noise, 1 << 20);
     }

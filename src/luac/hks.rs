@@ -82,7 +82,7 @@ pub(super) fn read(bytes: &[u8]) -> Result<Chunk<'_>, String>
     let raw = at.take(14)?;
     if raw[..4] != *b"\x1bLua"
     {
-        return Err("not havok script: no \\x1bLua at its start".into());
+        return Err("not havok script, it doesn't start with \\x1bLua".into());
     }
     if raw[4] != 0x51
     {

@@ -33,8 +33,8 @@ fn kind(bytes: &[u8]) -> Result<Kind, String>
     {
         [0x1b, b'L', b'u', b'a', ..] => Ok(Kind::Havok),
         [0x1b, b'L', b'J', ..] => Ok(Kind::Jit),
-        [0x78, flags, ..] if (0x7800 | u16::from(*flags)) % 31 == 0 => Err("packed with zlib: the caller inflates it first".into()),
-        _ => Err("not compiled lua: neither \\x1bLua nor \\x1bLJ at its start".into()),
+        [0x78, flags, ..] if (0x7800 | u16::from(*flags)) % 31 == 0 => Err("zlib packed, inflate it first".into()),
+        _ => Err("not compiled lua, it doesn't start with \\x1bLua or \\x1bLJ".into()),
     }
 }
 

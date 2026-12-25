@@ -102,13 +102,13 @@ pub fn rename_doubt(index: &Index, target: &File, name: &str, new: &str) -> Opti
     if !plain
     {
         return Some(format!(
-            "{new} is no name for a function: letters, digits and _, not beginning with a digit"
+            "{new} is not a valid function name, use letters, digits and _ without a leading digit"
         ));
     }
     if target.dump
     {
         return Some(format!(
-            "{name} is the game's own, in {}: only the workspace's scripts are changed",
+            "can't rename {name}, it belongs to the game ({})",
             target.path
         ));
     }
@@ -336,6 +336,6 @@ mod tests
         );
         assert!(rename_doubt(&index, &target, "waitfor", "WaitFor").unwrap().contains("already"));
         let dumped = index.file("dump/maps/mp/_other.gsc").unwrap().clone();
-        assert!(rename_doubt(&index, &dumped, "waitfor", "x").unwrap().contains("the game's own"));
+        assert!(rename_doubt(&index, &dumped, "waitfor", "x").unwrap().contains("belongs to the game"));
     }
 }

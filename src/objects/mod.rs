@@ -201,8 +201,8 @@ pub fn vm_byte(bytes: &[u8]) -> Option<u8>
 
 fn layout(bytes: &[u8]) -> Result<Layout, String>
 {
-    let rev = vm_byte(bytes).ok_or("not a script object of acts' family (magic \\x80GSC\\r\\n\\0)")?;
-    let map = map(rev).ok_or_else(|| format!("vm {rev:#04x} isn't one cinnabar reads"))?;
+    let rev = vm_byte(bytes).ok_or("not a script object (magic \\x80GSC\\r\\n\\0)")?;
+    let map = map(rev).ok_or_else(|| format!("vm {rev:#04x} is not supported"))?;
     let r = Reader { b: bytes };
     let t = |at: usize, count: usize| Table { at, count };
     Ok(match rev

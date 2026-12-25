@@ -1,7 +1,5 @@
 # Where it comes from
 
-> each part's file and the gsc-tool or acts source it is ported from, where the tables came from, and what is not ported
-
 ## Contents
 
 - [How it is built](#how-it-is-built)
@@ -12,8 +10,8 @@
 
 ## How it is built
 
-The iw games are ported from gsc-tool's `old_code` branch for iw8, iw9 and s4, and from its `main` branch for the
-older games, whose rules a game's `measured` prop turns on in the same files ([iw](iw.md#older-games)).
+iw8, iw9 and s4 are ported from gsc-tool's `old_code` branch. Older games are ported from its `main` branch, and their
+rules are turned on in the same files by a game's `measured` prop ([iw](iw.md#older-games)).
 
 | part | file | from gsc-tool |
 | --- | --- | --- |
@@ -30,7 +28,7 @@ older games, whose rules a game's `measured` prop turns on in the same files ([i
 | games | `src/iw/mod.rs`, `src/iw/tables.rs`, `src/iw/opcode.rs` | `context.cpp`, `engine/{iw8,iw9,s4}*.cpp` |
 | older games | the same files, each part's `measured` arms | `main` branch at `1ce127f1`: the same files there, `engine/{iw5_pc,iw6_pc,iw7,s1_pc,s2,h1,h2}*.cpp` |
 
-mwiii's parts are ported from acts, its files in `src/core/acts/tools/gsc/` unless a path says otherwise:
+mwiii is ported from acts. Paths below are under `src/core/acts/tools/gsc/` unless they say otherwise.
 
 | part | file | from acts |
 | --- | --- | --- |
@@ -54,11 +52,10 @@ mwiii's parts are ported from acts, its files in `src/core/acts/tools/gsc/` unle
 | deflate, zlib, lz4 | `src/zone/inflate.rs`, `src/zone/lz4.rs` | none; rfc 1950, 1951 and lz4's block format, by hand |
 | compiled scripts found in other bytes | `src/carve.rs` | none; cinnabar's own: a script told by its first bytes (`what`), every one in a buffer cut out by its own header (`scan`), a `.gscbin`'s parts, a name hashed as mwiii hashes its kind |
 
-The front end (`src/front/`) knows nothing of bytes; a game tells it only its build and
-which keywords it has. A family of games is a `Backend` (`src/lib.rs`): `build` from
-source to `Compiled`, `listing`, and `files`. The iw games build through the shared front
-end; mwiii, whose language is acts', through its own in `src/jup/`. Another family joins
-with a module of its own and a `Game` that names it.
+The front end (`src/front/`) doesn't deal with bytes. A game only tells it the build type and which keywords exist. Each
+family of games is a `Backend` (`src/lib.rs`) with `build` (source to `Compiled`), `listing` and `files`. The iw games
+share the front end. mwiii uses its own in `src/jup/` because it uses acts' language. A new family adds its own module
+and a `Game` for it.
 
 ## Where the tables came from
 
@@ -76,11 +73,11 @@ python3 tools/tables.py --old <gsc-tool main checkout>
 | `data/iw9_{func,meth}.txt` | gsc-tool `src/gsc/engine/iw9_{func,meth}.cpp` |
 | `data/s4_{func,meth,token}.txt` | gsc-tool's four s4 functions, then nengine's `src/game/scripting/tokens/s4_*.cpp` |
 | `data/{iw5,iw6,iw7,s1,s2,h1,h2}_{code,func,meth,token}.txt` | gsc-tool's `main` branch, `src/gsc/engine/<game>[_pc]_{code,func,meth,token}.cpp` (`tools/tables.py --old`) |
-| `data/{iw4,iw5}_docs.txt` | GSCLSP `GSCLSP.Core/data/<game>_builtins.json`: arguments, their words, counts, how often each is called (`tools/docs.py`) |
+| `data/{iw4,iw5}_docs.txt` | GSCLSP `GSCLSP.Core/data/<game>_builtins.json`, with arguments, descriptions, counts and call frequency (`tools/docs.py`) |
 
-The tables are read at build time by `build.rs`. Only what the compiler reads is kept. iw9 hashes every name when it compiles, so its hash
-and path tables, which only name things when decompiling, are left out; its listings show
-script names as `_id_` hex.
+`build.rs` reads the tables at build time and only keeps what the compiler needs. iw9 hashes every name when compiling,
+so its hash and path tables (only used for names when decompiling) are left out, and its listings show script names as
+`_id_` hex.
 
 `tools/jup_tables.py` writes mwiii's opcode map, `data/jup_code.txt`, from acts'
 `gsc_opcodes_jup_8b.hpp`. mwiii hashes every name, builtins too, so it needs no builtin
@@ -121,8 +118,8 @@ python3 tools/acts_tables.py <atian-cod-tools checkout>
 
 ## Upstream names
 
-The code has no comments but bare upstream names, such as `// CompileObject::Compile`: the function in acts the code
-under it is ported from.
+The only comments in the code are upstream names, such as `// CompileObject::Compile`, naming the acts function the code
+below was ported from.
 
 ## Licenses
 

@@ -225,7 +225,7 @@ pub fn problems(index: &Index, path: &str, text: &str) -> Vec<Problem>
                     code: ENTITY_THREAD,
                     warn: true,
                     said: format!(
-                        "On mwiii a threaded call on an entity by name misbehaves in the game: write '{word} [[ &{whole} ]]( ... )'."
+                        "Threaded calls on an entity by name break on mwiii. Write '{word} [[ &{whole} ]]( ... )'."
                     ),
                     name: whole,
                 });
@@ -481,7 +481,7 @@ fn constants(source: &str, func: &Func, tokens: &[&Token], dead: &[(usize, usize
                     code: CONST,
                     warn: false,
                     said: format!(
-                        "Cannot reassign '{}': it was declared as const (line {}).",
+                        "Cannot reassign '{}', it was declared const on line {}.",
                         constant.name, constant.line
                     ),
                     name: constant.name.clone(),
@@ -530,7 +530,7 @@ fn shadows(
                 code: SHADOWS,
                 warn: true,
                 said: format!(
-                    "Variable '{}' should be named differently: it conflicts with the namespace '{namespace}' used by this file.",
+                    "Rename variable '{}'. It conflicts with the namespace '{namespace}' used by this file.",
                     local.name
                 ),
                 name: local.name.clone(),
@@ -595,7 +595,7 @@ fn indentation(lines: &[&str], skipped: &[bool], out: &mut Vec<Problem>)
                 len: next.len(),
                 code: INDENTATION,
                 warn: false,
-                said: format!("Statement is not part of the '{kw}' body. A brace-less '{kw}' controls only the next single statement — add '{{' and '}}' around the block or fix the indentation."),
+                said: format!("Statement is not part of the '{kw}' body. A '{kw}' without braces only controls the next statement. Add '{{' and '}}' or fix the indentation."),
                 name: String::new(),
             });
         }
@@ -612,7 +612,7 @@ fn too_many(source: &str, func: &Func, tokens: &[&Token], open: usize, at: &Toke
     if let Some(given) = count_args(source, tokens, open).filter(|given| *given as usize > params.len())
     {
         let said = format!(
-            "Function '{}' takes {} argument(s), but got {given}: the game stops a call given more than it takes.",
+            "Function '{}' takes {} argument(s) but got {given}. The game errors on extra arguments.",
             func.name,
             params.len()
         );
@@ -978,7 +978,7 @@ impl Threads<'_>
             }
             if !self.waits(l.body.0, l.body.1, &mut vec![func.name.to_ascii_lowercase()])
             {
-                out.push(at(l.at, LOOP_WAIT, false, "This loop never waits: with nothing in it that waits a frame, the game stops it as an infinite loop. Add 'wait 0.05;' or a waittill.".into()));
+                out.push(at(l.at, LOOP_WAIT, false, "This loop never waits, so the game will stop it as an infinite loop. Add 'wait 0.05;' or a waittill.".into()));
                 continue;
             }
             if !own_thread
@@ -988,7 +988,7 @@ impl Threads<'_>
             let ends = self.endons(body.0, l.at);
             if ends.is_empty()
             {
-                out.push(at(l.at, THREAD_LEAK, true, format!("Nothing ends this loop's thread: it runs on past the game's end and leaks the vm's variables. Add '{end}' at the top of '{}'.", func.name)));
+                out.push(at(l.at, THREAD_LEAK, true, format!("Nothing ends this loop's thread, so it keeps running after the game ends and leaks variables. Add '{end}' at the top of '{}'.", func.name)));
             }
             else if !ends.iter().any(|(_, notify)| self.sent(notify))
             {
@@ -998,7 +998,7 @@ impl Threads<'_>
                     THREAD_LEAK,
                     true,
                     format!(
-                        "No script read notifies '{}': nothing ends this loop's thread. Add '{end}'.",
+                        "No script notifies '{}', so nothing ends this loop's thread. Add '{end}'.",
                         named.join("', '")
                     ),
                 ));
@@ -1022,7 +1022,7 @@ impl Threads<'_>
                     k,
                     THREAD_LEAK,
                     true,
-                    format!("This waittill has no endon: if its notify never comes, the thread waits on past the game's end. Add '{end}'."),
+                    format!("This waittill has no endon, so the thread can outlive the game. Add '{end}'."),
                 ));
             }
         }
@@ -1038,7 +1038,7 @@ impl Threads<'_>
                 .iter()
                 .position(|t| t.line + 1 == func.line && t.text(text) == func.name)
                 .unwrap_or(body.0);
-            out.push(at(header, PLAYER_THREAD, true, format!("'{}' runs on a player with no 'self endon( \"disconnect\" );': it goes on after the player leaves, on a removed entity.", func.name)));
+            out.push(at(header, PLAYER_THREAD, true, format!("'{}' runs on a player without 'self endon( \"disconnect\" );', so it keeps running after the player leaves.", func.name)));
         }
     }
 }
@@ -1164,7 +1164,7 @@ fn never_set(
             code: NEVER_SET,
             warn: true,
             said: format!(
-                "'{name}' is never set in '{}': it is undefined wherever it is read here.",
+                "'{name}' is read but never set in '{}', so it is always undefined.",
                 func.name
             ),
             name,
@@ -1274,7 +1274,7 @@ mod tests
         assert!(said(LOOP_WAIT).contains("wait 0.05;") && !found.iter().find(|p| p.code == LOOP_WAIT).unwrap().warn);
         assert_eq!(
             said(TOO_MANY),
-            "Function 'helper' takes 1 argument(s), but got 3: the game stops a call given more than it takes."
+            "Function 'helper' takes 1 argument(s) but got 3. The game errors on extra arguments."
         );
         assert!(
             found
@@ -1323,7 +1323,7 @@ mod tests
         );
         assert_eq!(
             all.iter().find(|p| p.code == CONST).map(|p| p.said.as_str()),
-            Some("Cannot reassign 'limit': it was declared as const (line 5).")
+            Some("Cannot reassign 'limit', it was declared const on line 5.")
         );
         let muted = main.replace("\tlimit = 4;", "\t// gsclsp-disable: const\n\tlimit = 4;");
         let muted = format!("// gsclsp-disable: recursive, early-return, braces, arity, shadowed-namespace\n{muted}");

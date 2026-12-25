@@ -249,10 +249,10 @@ pub fn listing(bytes: &[u8]) -> Result<String, String>
         Some((Kind::Jup, ..)) => crate::jup::disassembler::decode(bytes).map(|_| crate::jup::disassembler::listing(bytes)),
         Some((kind, ..)) if kind.read() => crate::objects::listing(bytes),
         Some((kind, ..)) => Err(format!(
-            "a {} is told apart and cut out, and not read into a listing: acts has no opcode map for its vm",
+            "can't list a {}, there is no opcode map for its vm",
             kind.word()
         )),
-        None => Err("not a compiled script cinnabar reads".into()),
+        None => Err("not a supported compiled script".into()),
     }
 }
 
@@ -351,7 +351,7 @@ pub fn compiled(bytes: &[u8]) -> Result<crate::Compiled, String>
             stack,
             devmap: Vec::new(),
         }),
-        false => Err("its stack is not the length it says".into()),
+        false => Err("the stack length is wrong".into()),
     }
 }
 
@@ -366,7 +366,7 @@ pub fn listing_iw(bytecode: &[u8], stack: &[u8], game: crate::Game) -> Result<St
         stack: stack.to_vec(),
         devmap: Vec::new(),
     };
-    std::panic::catch_unwind(|| crate::disassemble(&compiled, game)).map_err(|_| "it does not read as that game's script".to_string())
+    std::panic::catch_unwind(|| crate::disassemble(&compiled, game)).map_err(|_| "not a valid script for that game".to_string())
 }
 
 pub const HASHES: [&str; 5] = ["script", "field", "path", "dvar", "asset"];

@@ -104,7 +104,7 @@ pub(super) fn head(bytes: &[u8]) -> Option<Head>
     head.size = u64_at(bytes, fixed.size);
     head.locked = set(bytes, fixed.cipher, 20)
         .filter(|set| *set)
-        .map(|_| "encrypted, its header says so: left as it is".into());
+        .map(|_| "the header says it is encrypted".into());
     if let Ok(frame) = frame(bytes, &fixed)
     {
         head.packed = Some(packed(frame.kind));
@@ -191,7 +191,7 @@ fn frame<'a>(bytes: &'a [u8], fixed: &Fixed) -> Result<Frame<'a>, String>
     if matches!(bytes.get(at..at + 4), Some(b"TAFF" | b"TAFA"))
     {
         at = treyarch::sections(bytes, at)
-            .ok_or("its header of sections does not hold together")?
+            .ok_or("the section header is invalid")?
             .1;
     }
     let marker = bytes
@@ -258,7 +258,7 @@ pub(super) fn unpack(bytes: &[u8], head: &Head) -> Result<Vec<u8>, String>
     {
         return remaster(bytes);
     }
-    let fixed = fixed(head.version).ok_or_else(|| format!("version 0x{:x} is not one acts reads", head.version))?;
+    let fixed = fixed(head.version).ok_or_else(|| format!("version 0x{:x} is not supported", head.version))?;
     let frame = frame(bytes, &fixed)?;
     let end = match fixed.early
     {
@@ -299,7 +299,7 @@ fn blocks(frame: &Frame, packed: Packed, end: Option<u64>) -> Result<Vec<u8>, St
         }
         if counter != 0
         {
-            return Err(format!("block {n} carries an encryption counter: left as it is"));
+            return Err(format!("block {n} is encrypted"));
         }
         let kept = packed_len.div_ceil(4) * 4;
         let data = view.take(at + BLOCK, kept).ok_or_else(|| format!("block {n} runs past the end"))?;

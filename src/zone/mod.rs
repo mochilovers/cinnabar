@@ -85,7 +85,7 @@ pub fn head(bytes: &[u8]) -> Option<Head>
 
 pub fn unpack(bytes: &[u8]) -> Result<Vec<u8>, String>
 {
-    let head = head(bytes).ok_or("not a fastfile cinnabar reads")?;
+    let head = head(bytes).ok_or("not a supported fastfile")?;
     if let Some(why) = head.locked
     {
         return Err(why);
@@ -133,7 +133,7 @@ fn block(packed: Packed, data: &[u8], size: usize) -> Result<Vec<u8>, String>
 {
     if size > BLOCK_MOST
     {
-        return Err(format!("block saying it makes {size} bytes, more than any fastfile's"));
+        return Err(format!("block size of {size} bytes is too large"));
     }
     let out = match packed
     {
@@ -142,9 +142,9 @@ fn block(packed: Packed, data: &[u8], size: usize) -> Result<Vec<u8>, String>
         Packed::Deflate => inflate::deflate(data, size)?.0,
         Packed::Lz4 => lz4::block(data, size)?,
         Packed::Oodle(_) => hellea::expand(data, size)?,
-        Packed::Zstd => return Err("zstd is not read here".into()),
+        Packed::Zstd => return Err("zstd is not supported".into()),
         Packed::Delta => return Err(PATCH.into()),
-        Packed::Other(kind) => return Err(format!("packed a way acts has no name for ({kind})")),
+        Packed::Other(kind) => return Err(format!("unknown packing ({kind})")),
     };
     match out.len() == size
     {
@@ -157,7 +157,7 @@ fn put(zone: &mut Vec<u8>, more: Vec<u8>) -> Result<(), String>
 {
     if zone.len() + more.len() > ZONE_MOST
     {
-        return Err("zone larger than any fastfile's".into());
+        return Err("zone is too large".into());
     }
     match zone.is_empty()
     {
@@ -254,7 +254,7 @@ mod tests
         );
         assert!(
             head(b"IWffu100\x05\x00\x00\x00").is_none(),
-            "call of duty 4's plain zlib is not read here"
+            "call of duty 4 fastfiles are not supported"
         );
         assert!(head(b"TAff0100\x92\x00\x00\x00").is_none() && head(b"PK\x03\x04").is_none() && head(b"").is_none());
     }
@@ -290,7 +290,7 @@ mod tests
         {
             let head = head(file).unwrap();
             let why = head.locked.clone().unwrap_or_else(|| panic!("{head:?} is not locked"));
-            assert!(why.contains("left as it is"), "{why}");
+            assert!(why.contains("encrypted"), "{why}");
             assert_eq!(unpack(file).unwrap_err(), why);
         }
         assert_eq!(head(&locked[0]).unwrap().name.as_deref(), Some("common_mp"));
@@ -304,7 +304,7 @@ mod tests
             },
         );
         assert!(head(&counted).unwrap().locked.is_none());
-        assert!(unpack(&counted).unwrap_err().contains("encryption counter"));
+        assert!(unpack(&counted).unwrap_err().contains("is encrypted"));
     }
 
     #[test]

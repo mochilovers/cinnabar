@@ -1,7 +1,5 @@
 # Api and command line
 
-> cinnabar as a rust library and as a command line
-
 ## Contents
 
 - [Library](#library)
@@ -46,43 +44,40 @@ pub fn zone::scripts(zone: &[u8], head: &zone::Head) -> Vec<(String, Vec<u8>)>;
 - `Game::from_name` takes gsc-tool's name or a common one, in any case: `iw5`/`mw3`, `iw6`/`ghosts`,
   `iw7`/`infinitewarfare`, `iw8`/`mw19`, `iw9`/`mw22`, `s1`/`aw`, `s2`/`wwii`/`ww2`, `s4`/`vanguard`, `h1`/`mwr`,
   `h2`/`mw2cr`, `jup`/`mwiii`/`mw23`, `bo6`/`t10`/`cer`/`blackops6`, `bo6_v1`, `bo7`/`t11`/`sat`/`blackops7`. `Game::name` is gsc-tool's.
-- `check` lexes, preprocesses, parses and compiles, and keeps no bytes. It reads no other
-  file: an `#include` it can't read is taken on trust (a call nothing else claims goes
-  there) and an `#inline` header reads as empty. It is meant for every keystroke: a
-  23,000 line script checks in about 50 ms in a release build, and it never panics.
+- `check` lexes, preprocesses, parses and compiles without producing output. It reads no other
+  file. An `#include` it can't read is trusted (a call that nothing else matches is assumed to be there)
+  and an `#inline` header is treated as empty. It is fast enough to run on every keystroke (a
+  23,000 line script takes about 50 ms in a release build) and it never panics.
 - `check_with` and `compile` read `#include path;` as `path.gsc` and `#inline path;` as
-  `path.gsh` through `includes`. None is a mistake at the line that asked.
+  `path.gsh` through `includes`. A missing file is reported at the line that asked for it.
 - `compile` keeps developer blocks; `compile_build` chooses.
-- `compile_defined` and `check_defined` take defines from outside, as acts' `-D` gives them (`Define` is a name and
-  its text). Only mwiii and black ops 6 and 7 read them; gsc-tool has no such flag, so the iw games pass them by. A game's
-  own defines (`_T10`, `_BLACK_OPS_6`) win over one given of the same name.
-- Like gsc-tool, a compile stops at its first mistake, so there is one or none. A mistake
-  inside a header is placed at the `#inline` that read it and names the header's line in
-  its words.
-- `disassemble` gives gsc-tool's assembly listing of compiled bytes, and for mwiii each
-  function of the `.gscc` decoded, its tables resolved.
-- `decompile` gives compiled bytes back as gsc, or why it can't, and never panics: what it can't read comes back
-  as words. Its first line is `HEADER`, `// decompiled by cinnabar https://github.com/mochilovers/cinnabar`. For mwiii it takes the `.gscc` in `Compiled::bytecode`; a file no order fits still decompiles, its
-  functions in the best order found.
-- `objects::listing` and `decompile` take a whole black ops object; a vm acts has no map for, or bytes cut short,
-  fail in words.
-- `files` gives the files a compile is written as, each an extension with its dot and its
-  bytes: `.gscbin` (the stack zlib wrapped) and `.gscmap` (the devmap) for the iw games,
-  `.gscc` for mwiii. The command line writes these, so any program that writes a compile
-  writes the same files. An older game's prod build has an empty devmap, as gsc-tool main writes it.
-- `text_of` reads a script file as gsc-tool does, byte for byte: utf-8 is kept, and each byte that is not, a latin-1
-  string's, is held as a char of U+F780 to U+F7FF, which a compile writes back as that byte. The command line reads
-  every script and include with it.
-- `name` is the script's name, as `__FILE__` reads it; for mwiii,
+- `compile_defined` and `check_defined` take extra defines, like acts' `-D` (`Define` is a name and
+  its text). Only mwiii and black ops 6 and 7 use them. gsc-tool has no such flag, so the iw games ignore them.
+  A game's own defines (`_T10`, `_BLACK_OPS_6`) override yours if the names match.
+- Like gsc-tool, a compile stops at the first mistake, so you get one or none. A mistake
+  inside a header is reported at the `#inline` line, and the message gives the line in the header.
+- `disassemble` returns gsc-tool's assembly listing of compiled bytes. For mwiii it lists each
+  function of the `.gscc` with its tables resolved.
+- `decompile` turns compiled bytes back into gsc, or returns an error message. It never panics. The first line of its
+  output is `HEADER`, `// decompiled by cinnabar https://github.com/mochilovers/cinnabar`. For mwiii, pass the `.gscc`
+  in `Compiled::bytecode`. If no function order reproduces the file, it still decompiles, using the closest order found.
+- `objects::listing` and `decompile` take a whole black ops object. An unsupported vm or a truncated file returns
+  an error.
+- `files` returns the files a compile should be written as, each with an extension and bytes. The iw games get
+  `.gscbin` (with a zlib compressed stack) and `.gscmap` (the devmap). mwiii gets `.gscc`. The command line writes
+  these, so your program can write the same files. An older game's prod build has an empty devmap, as in gsc-tool main.
+- `text_of` reads a script file byte for byte, as gsc-tool does. UTF-8 is kept, and any other byte (such as a latin-1
+  string) is stored as a char from U+F780 to U+F7FF, which compiles back to the same byte. The command line reads
+  every script and include this way.
+- `name` is the script's name, as `__FILE__` sees it. For mwiii it is
   acts' `--name`, hashed into the header.
 - For mwiii, `Compiled::bytecode` is the whole `.gscc`, and the stack and devmap are
-  empty. `check` reads no file there: `#insert` is the one directive that reads one, and
-  a check takes one it can't read as empty; a 43,000 line script checks in about 110 ms
+  empty. `check` reads no files. `#insert` is the only directive that would read one, and
+  a check treats a missing one as empty. A 43,000 line script takes about 110 ms
   in a release build. `Build::Prod` is acts' `--dev-block-as-comment`.
 
-Each call runs on a thread of its own with a 64 mb stack reserved, so a script nested as
-deep as the parser allows can't run the caller's thread out of stack; the `includes`
-reader still runs on the caller's thread.
+Each call runs on its own thread with a 64 mb stack, so deeply nested scripts can't overflow the caller's
+stack. The `includes` callback still runs on the caller's thread.
 
 ## Command line
 
@@ -98,41 +93,40 @@ cinnabar gscc <file.gsc> -g <game> [-p <platform>] [-o out] [--name asset/name.g
 | flag | does |
 | --- | --- |
 | `-g` | the game: `iw5`, `iw6`, `iw7`, `iw8`, `iw9`, `s1`, `s2`, `s4`, `h1`, `h2`, `mwiii`, `bo6`, `bo6_v1`, `bo7`, or any name `Game::from_name` takes |
-| `-o` | where to write (the input's name by default; a decompile prints where none is given) |
-| `--name` | the script's name inside the game, `__FILE__`; for mwiii, hashed into the header, and nothing (a zero hash) when not given, as in acts |
-| `--root` | where includes, headers and inserts are read from, then beside the script |
+| `-o` | where to write. Defaults to the input's name, and a decompile prints to the console |
+| `--name` | the script's name inside the game (`__FILE__`). For mwiii it is hashed into the header, and left as a zero hash if not given, as in acts |
+| `--root` | the folder to read includes, headers and inserts from. The script's folder is tried next |
 | `--prod` | drop developer blocks |
 | `--raw` | write `.cgsc` and `.cgsc.stack` as zonetool takes them, not `.gscbin` (iw games) |
-| `--asm` | print the listing instead of writing; for a decompile, the listing in place of the source |
+| `--asm` | print the listing instead of writing files. With `decompile`, shows the listing instead of source |
 | `-D` | a define, as acts' `-DNAME` or `-DNAME=text`, one a flag (mwiii and black ops 6 and 7) |
-| `-p` | acts' platform: `bo6` or `bo6_v1` picks black ops 6's map, `bo7` is black ops 7's one map, `pc` changes nothing; any other is refused |
+| `-p` | acts' platform. `bo6` or `bo6_v1` picks the black ops 6 opcode map, `bo7` is the only black ops 7 map, `pc` does nothing and anything else is refused |
 
-A compile writes gsc-tool's `.gscbin` and the devmap as `.gscmap`, or for mwiii and black ops 6 and 7 acts' `.gscc`,
-named as acts names it: `.gscc` added to `-o` whatever it ends in, its folders made.
+A compile writes `.gscbin` and `.gscmap` files like gsc-tool. For mwiii and black ops 6 and 7 it writes a `.gscc`
+like acts, adding `.gscc` to whatever `-o` says and creating any folders.
 
 ```text
 cinnabar compile x.gsc -g mwiii -o out/x --name custom_scripts/x.gsc    # writes out/x.gscc
 ```
 
-Mistakes print as `file:line:col: words`. The exit code is 0 when all went well, 1 on a mistake in the script, 2 on a
-bad command line or a file it can not read or write.
+Mistakes print as `file:line:col: message`. The exit code is 0 on success, 1 for a mistake in the script, and 2 for a
+bad command line or a file that can't be read or written.
 
 ### Decompile
 
-| given | does |
+| input | result |
 | --- | --- |
-| a `.gscbin` | prints its source; the file does not say its game, so `-g` is needed |
-| a `.gscc` or a black ops object | prints its source |
-| a folder | reads every file under it on all threads, writes each script's source into `-o` at its own path, `.gsc` for its extension (`.gscasm` with `--asm`); files that are not compiled scripts are left |
+| a `.gscbin` | prints the source. The file doesn't record its game, so `-g` is required |
+| a `.gscc` or black ops object | prints the source |
+| a folder | decompiles every script under it on all threads into the same paths under `-o`, as `.gsc` (`.gscasm` with `--asm`). Other files are skipped |
 
-A folder run says each script that does not decompile and how many did, and fails if any did not. A `.gscbin` a dumper
-wrote wrong is read put right: one written in text mode, or one whose name has no nul after it.
+A folder run reports each script that fails and how many succeeded, and exits with an error if any failed. It also
+repairs a `.gscbin` that a dumper wrote in text mode or without the nul after its name.
 
 ### Zone
 
-Unpacks a fastfile where nothing locks it and writes each script its records name under `-o` (the fastfile's name
-without its end by default), its source beside it as `.gsc` where it decompiles. An encrypted fastfile is said to be so,
-and the command fails.
+Unpacks an unencrypted fastfile and writes each script it names into `-o` (by default the fastfile's name without
+the extension), with the decompiled `.gsc` next to it where possible. For an encrypted fastfile it says so and fails.
 
 ```text
 cinnabar zone mp_alien_town.ff                 # writes mp_alien_town/maps/mp/alien/_hive.gscbin and .gsc
@@ -142,8 +136,8 @@ cinnabar decompile Scripts -o dump             # writes dump/<path>.gsc for each
 
 ### In place of acts
 
-`gscc` is `compile` under acts' own command line, so a loader that runs `acts gscc` runs cinnabar with only the
-program's name changed:
+`gscc` is `compile` with acts' command line, so a loader that runs `acts gscc` only needs the program name
+changed:
 
 ```text
 cinnabar gscc custom_scripts/x.gsc -o compiled/x -g mwiii --name custom_scripts/x.gsc
@@ -151,7 +145,7 @@ cinnabar gscc custom_scripts/x.gsc -o compiled/t10/x -g bo6 -p bo6 -DBO6 --name 
 cinnabar gscc custom_scripts/x.gsc -o compiled/sat/x -g bo7 -p bo7 -DBO7 --name custom_scripts/x.gsc
 ```
 
-The release build is one file with nothing beside it: the c runtime is linked in, so it imports only windows' own dlls.
+The release build is a single file. The c runtime is linked in, so it only needs windows' own dlls.
 
 ### Speed
 

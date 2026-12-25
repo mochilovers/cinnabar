@@ -9,7 +9,7 @@ const INFO: u32 = 0xC770_8CDA;
 const SECTIONS_MOST: usize = 16;
 const SIGNED_TAIL: usize = 0x124;
 
-const ENCRYPTED: &str = "encrypted, aes over every block: left as it is";
+const ENCRYPTED: &str = "every block is aes encrypted";
 
 struct Layout
 {
@@ -82,7 +82,7 @@ fn black_ops_2(bytes: &[u8]) -> Option<Head>
         name: text(bytes, 0x18, 0x20),
         packed: None,
         signed: false,
-        locked: Some("salsa20 over every block: left as it is".into()),
+        locked: Some("every block is salsa20 encrypted".into()),
         size: None,
         patch: false,
     })
@@ -182,13 +182,13 @@ pub(super) fn cold_war(bytes: &[u8]) -> Head
 
 pub(super) fn unpack(bytes: &[u8], head: &Head) -> Result<Vec<u8>, String>
 {
-    let unread = || format!("{} version 0x{:x} is not one acts reads", head.magic, head.version);
-    let packed = head.packed.ok_or("its header says nothing of its packing")?;
+    let unread = || format!("{} version 0x{:x} is not supported", head.magic, head.version);
+    let packed = head.packed.ok_or("the header doesn't say how it is packed")?;
     match head.magic.as_str()
     {
         "TAFF" =>
         {
-            let (_, end) = sections(bytes, 0).ok_or("its header of sections does not hold together")?;
+            let (_, end) = sections(bytes, 0).ok_or("the section header is invalid")?;
             match head.version
             {
                 0x64 => streams(bytes, end, packed, None),
@@ -319,7 +319,7 @@ mod tests
         later[8..12].copy_from_slice(&0x290u32.to_le_bytes());
         let said = head(&later).unwrap();
         assert_eq!((said.game, said.packed), (None, Some(Packed::Zlib)));
-        assert!(unpack(&later).unwrap_err().contains("not one acts reads"));
+        assert!(unpack(&later).unwrap_err().contains("is not supported"));
     }
 
     #[test]
