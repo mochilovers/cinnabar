@@ -19,7 +19,7 @@ name is hashed. Use the compiler for grammar errors.
 | --- | --- | --- |
 | lexer | `src/sense/lex.rs` | reads everything in one pass without rejecting any input, and records where each token is. A path's backslashes are part of the name, a `#` at the start of a line makes it a directive, and `/@ @/` is a comment. `uncommented` blanks every comment but keeps lines and bytes in place |
 | scan | `src/sense/scan.rs` | collects what a script declares, ignoring comments. That means functions, includes, usings, inlines, its namespace, the path it replaces, `level.` fields, `#define`s and names set outside functions |
-| index | `src/sense/index.rs` | reads every script of a workspace and a game dump once, and records who defines what, what each include leads to, which files make up a namespace and where each call goes |
+| index | `src/sense/index.rs` | reads every script of a workspace and a game dump once, and records who defines what, what each include leads to, which files make up a namespace and where each call goes. `Index::of` a [context](api.md#a-context) knows the builtins its caller added and not those it removed |
 | ask | `src/sense/ask.rs` | go to definition, hover, completion and find all uses of a function |
 | problems | `src/sense/problems.rs` | problems that need the whole workspace to find ([below](#problems)) |
 | fix | `src/sense/fix.rs` | adds a missing include or renames a function. It returns edits and writes nothing itself |
@@ -42,8 +42,11 @@ duty 4's documented list, which has each argument's description and how often st
 games borrow the names from that list. All of it is in `data/` and nothing is downloaded
 ([where the tables came from](source.md#where-the-tables-came-from)).
 
-The supported games (`sense::GAMES`) are iw3, iw4, iw5, iw6, iw7, iw8, iw9, s1, s2, s4, t4, t5, t6, t7, t8, t9, h1,
-h2 and jup.
+mwiii has its own names, from acts' list and the game's scripts. Black ops 6 and 7 have those their scripts call, which
+is not every one the engine has, so a call that matches none of them isn't marked.
+
+The supported games (`sense::GAMES`) are iw3, iw4, iw5, iw6, iw7, iw8, iw8_120, iw9, s1, s2, s4, t4, t5, t6, t7, t8, t9,
+h1, h2, jup, jup_sp, bo6, bo6_v1 and bo7.
 
 ## Problems
 
@@ -62,7 +65,6 @@ are left to `cinnabar::check`. Comments are never treated as code, so a commente
 | `gsclsp.constReassignment` | a constant is set again | `const` |
 | `gsclsp.variableShadowsNamespace` | a variable has the same name as a namespace the file uses | `shadowed-namespace` |
 | `gsclsp.misleadingIndentation` | a line is indented like part of an `if` but isn't | `braces` |
-| `cinnabar.entityThread` | on mwiii, `ent thread name( … )`, which compiles but breaks in game | `entity-thread` |
 | `cinnabar.outOfReach` | a call to another script's function without an include or path | `out-of-reach`, `not-included` |
 | `cinnabar.loopWait` | an endless loop with no wait, which the game stops as an infinite loop | `loop-wait`, `infinite-loop` |
 | `cinnabar.threadLeak` | an endless loop or single waittill with no endon that the game ending would trigger | `thread-leak`, `no-endon` |

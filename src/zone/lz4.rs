@@ -1,79 +1,25 @@
-fn length(data: &[u8], at: &mut usize, mut n: usize) -> Result<usize, String>
-{
-    if n == 15
-    {
-        loop
-        {
-            let byte = *data.get(*at).ok_or("lz4 length running past the block")?;
-            *at += 1;
-            n += usize::from(byte);
-            if byte != 255
-            {
-                break;
-            }
-        }
-    }
-    Ok(n)
-}
+use lz4_flex::block::{DecompressError, decompress};
 
-pub(crate) fn block(data: &[u8], size: usize) -> Result<Vec<u8>, String>
-{
-    let mut out = Vec::with_capacity(size);
-    let mut at = 0;
-    loop
-    {
-        let token = *data.get(at).ok_or("lz4 block ending before its last literals")?;
-        at += 1;
-        let literals = length(data, &mut at, usize::from(token >> 4))?;
-        let end = at
-            .checked_add(literals)
-            .filter(|end| *end <= data.len())
-            .ok_or("lz4 literals run past the block")?;
-        if out.len() + literals > size
-        {
-            return Err("lz4 block making more than its header says".into());
-        }
-        out.extend_from_slice(&data[at..end]);
-        at = end;
-        if at == data.len()
-        {
-            break;
-        }
-        let back = data
-            .get(at..at + 2)
-            .map(|b| usize::from(u16::from_le_bytes([b[0], b[1]])))
-            .ok_or("lz4 match with no distance")?;
-        at += 2;
-        if back == 0 || back > out.len()
-        {
-            return Err("lz4 match reaching back before the block began".into());
-        }
-        let matched = length(data, &mut at, usize::from(token & 15))? + 4;
-        if out.len() + matched > size
-        {
-            return Err("lz4 block making more than its header says".into());
-        }
-        let from = out.len() - back;
-        for n in 0..matched
-        {
-            out.push(out[from + n]);
-        }
-    }
-    match out.len() == size
-    {
+pub(crate) fn block(data: &[u8], size: usize) -> Result<Vec<u8>, String> {
+    let out = decompress(data, size).map_err(|fault| match fault {
+        DecompressError::OutputTooSmall { .. } => "lz4 block making more than its header says",
+        DecompressError::LiteralOutOfBounds | DecompressError::ExpectedAnotherByte => "lz4 block running past its end",
+        DecompressError::OffsetZero | DecompressError::OffsetOutOfBounds => "lz4 match reaching back before the block began",
+        _ => "damaged lz4 block",
+    })?;
+
+    match out.len() == size {
         true => Ok(out),
         false => Err(format!("lz4 block made {} bytes where its header says {size}", out.len())),
     }
 }
 
 #[cfg(test)]
-mod tests
-{
+mod tests {
     use super::*;
 
     #[test]
-    fn literals_and_overlapping_matches_come_out_whole()
-    {
+    fn literals_and_overlapping_matches_come_out_whole() {
         let mut packed = vec![0x35, b'a', b'b', b'c', 3, 0];
         packed.push(0xff);
         packed.push(5);
@@ -89,16 +35,16 @@ mod tests
     }
 
     #[test]
-    fn broken_blocks_are_refused_and_never_panic()
-    {
+    fn broken_blocks_are_refused_and_never_panic() {
         assert!(block(&[0x10, b'a', 5, 0], 10).unwrap_err().contains("before"));
         assert!(block(&[0x50, b'a'], 5).unwrap_err().contains("past"));
         assert!(block(&[], 0).is_err());
+
         let packed = [0x35, b'a', b'b', b'c', 3, 0, 0xff, 5];
-        for cut in 0..packed.len()
-        {
+        for cut in 0..packed.len() {
             let _ = block(&packed[..cut], 64);
         }
+
         let noise: Vec<u8> = (0..2048u32).map(|n| (n.wrapping_mul(2654435761) >> 9) as u8).collect();
         let _ = block(&noise, 1 << 16);
     }

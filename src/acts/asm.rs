@@ -1,21 +1,22 @@
 use std::collections::BTreeSet;
+use std::rc::Rc;
 
 use crate::{FxMap, FxSet};
 
-use super::ir::{Arg, CaseValue, Function, Inst, Local, Text, VAR_VARIADIC, Vm};
+use super::ir::{Arg, Call, CaseValue, Function, Inst, Local, Text, VAR_VARIADIC, Vm};
 use super::node::*;
 use super::opcode::Op;
 
+const MISSING: Node = Node::Word("undefined /* no value in the file */");
+
 #[derive(Clone, Debug)]
-enum Late
-{
+enum Late {
     Op { left: Node, op: &'static str },
     Ternary { cond: Node, value: Node, reverse: bool },
 }
 
 #[derive(Clone, Debug, Default)]
-struct Loc
-{
+struct Loc {
     handled: bool,
     stack: Vec<Node>,
     object: Option<Node>,
@@ -23,8 +24,7 @@ struct Loc
     late: Vec<Late>,
 }
 
-pub struct Ctx<'a>
-{
+pub struct Ctx<'a> {
     pub vm: Vm,
     pub f: &'a Function,
     handled: Vec<bool>,
@@ -47,10 +47,10 @@ pub struct Ctx<'a>
 }
 
 #[derive(Default)]
-pub struct Temps
-{
+pub struct Temps {
     pub tmp: u64,
     pub rnd: FxSet<u64>,
+    pub each_keys: FxSet<u64>,
     pub getfirstarraykey: u64,
     pub getnextarraykey: u64,
     pub getarraykeys: u64,
@@ -59,21 +59,17 @@ pub struct Temps
     pub known: Vec<(u64, &'static str)>,
 }
 
-impl Temps
-{
+impl Temps {
     #[inline]
-    pub fn is_rnd(&self, name: u64) -> bool
-    {
+    pub fn is_rnd(&self, name: u64) -> bool {
         self.rnd.contains(&name)
     }
 }
 
 const ERROR_VAR: u64 = 0x3d2d2d2d2d2d2d2d;
 
-impl<'a> Ctx<'a>
-{
-    pub fn new(vm: Vm, f: &'a Function, temps: &'a Temps) -> Ctx<'a>
-    {
+impl<'a> Ctx<'a> {
+    pub fn new(vm: Vm, f: &'a Function, temps: &'a Temps) -> Ctx<'a> {
         let n = f.insts.len();
         let mut ctx = Ctx {
             vm,
@@ -96,376 +92,412 @@ impl<'a> Ctx<'a>
             temps,
             fault: None,
         };
+
         ctx.push_location(0);
+
         ctx
     }
 
     #[inline]
-    fn rel(&self, at: usize) -> i32
-    {
+    fn rel(&self, at: usize) -> i32 {
         (at as i32).wrapping_sub(self.f.address as i32)
     }
 
     #[inline]
-    fn pos_of(&self, rel_at: i32) -> Option<usize>
-    {
+    fn pos_of(&self, rel_at: i32) -> Option<usize> {
         let base = self.f.address as i32;
+
         self.f
             .insts
             .binary_search_by_key(&rel_at, |inst| (inst.at as i32).wrapping_sub(base))
             .ok()
     }
 
-    fn push_location(&mut self, at: i32) -> &mut Loc
-    {
-        if at > self.max_loc
-        {
+    fn push_location(&mut self, at: i32) -> &mut Loc {
+        if at > self.max_loc {
             self.max_loc = at;
         }
+
         let pos = self.pos_of(at);
         let already_handled = pos.is_some_and(|p| self.handled[p]);
-        if let Some(p) = pos
-        {
+        if let Some(p) = pos {
             self.has_loc[p] = true;
         }
+
         let (stack, object, field) = (&self.stack, &self.object, &self.field);
         let loc = self.locs.entry(at).or_default();
-        if already_handled
-        {
+        if already_handled {
             loc.handled = true;
         }
-        if !loc.handled
-        {
+
+        if !loc.handled {
             self.waiting.insert(at);
         }
-        if loc.object.is_none()
-        {
+
+        if loc.object.is_none() {
             loc.object = object.clone();
         }
-        if loc.field.is_none()
-        {
+
+        if loc.field.is_none() {
             loc.field = field.clone();
         }
-        if loc.stack.is_empty() && !loc.handled
-        {
+
+        if loc.stack.is_empty() && !loc.handled {
             loc.stack = stack.clone();
         }
+
         loc
     }
 
-    fn handled(&mut self, at: i32)
-    {
-        if at > self.max_loc
-        {
+    fn handled(&mut self, at: i32) {
+        if at > self.max_loc {
             self.max_loc = at;
         }
-        if let Some(loc) = self.locs.get_mut(&at)
-        {
+
+        if let Some(loc) = self.locs.get_mut(&at) {
             loc.handled = true;
         }
+
         self.waiting.remove(&at);
     }
 
-    fn next_location(&mut self) -> Option<i32>
-    {
+    fn closes_loop(&self, at: i32) -> bool {
+        let Some(pos) = self.pos_of(at) else { return false };
+
+        let mut jumps = self.f.insts[pos..].iter().map_while(|inst| match inst.arg {
+            Arg::Jump(target) if matches!(inst.op, Op::Jump | Op::IwJumpBack) => Some(self.rel(target)),
+            _ => None,
+        });
+
+        jumps.any(|target| target < at)
+    }
+
+    fn next_location(&mut self) -> Option<i32> {
         let at = *self.waiting.first()?;
-        let loc = &self.locs[&at];
-        self.stack = loc.stack.clone();
-        self.object = loc.object.clone();
-        self.field = loc.field.clone();
+        let loc = self.locs.get_mut(&at)?;
+        self.stack = std::mem::take(&mut loc.stack);
+        self.object = loc.object.take();
+        self.field = loc.field.take();
+
         Some(at)
     }
 
-    fn push(&mut self, node: Node)
-    {
+    fn push(&mut self, node: Node) {
         self.stack.push(node);
     }
 
-    fn pop(&mut self) -> Node
-    {
-        self.stack.pop().unwrap_or(Node::Word("<error pop>"))
+    fn pop(&mut self) -> Node {
+        self.stack.pop().unwrap_or(MISSING)
     }
 
-    fn peek(&self) -> Option<&Node>
-    {
+    fn take(&mut self, n: usize) -> Vec<Node> {
+        (0..n).map(|_| self.pop()).collect()
+    }
+
+    fn take_mark(&mut self) -> bool {
+        let marked = matches!(self.peek(), Some(Node::Empty(_)));
+        if marked {
+            self.pop();
+        }
+
+        marked
+    }
+
+    fn peek(&self) -> Option<&Node> {
         self.stack.last()
     }
 
-    fn object(&self) -> Node
-    {
+    fn object(&self) -> Node {
         self.object.clone().unwrap_or(Node::Word("<error objectid>"))
     }
 
-    fn field(&self) -> Node
-    {
+    fn cast_call(&mut self) {
+        if self.object.is_none() && matches!(self.peek(), Some(Node::Call { .. })) {
+            self.object = Some(self.pop());
+        }
+    }
+
+    fn field(&self) -> Node {
         self.field.clone().unwrap_or(Node::Word("<error fieldid>"))
     }
 
-    fn complete(&mut self)
-    {
-        if !self.stack.is_empty() && self.last_op != -1
-        {
+    fn assign(&mut self, left: Node, value: Node) {
+        self.push(Node::set(left, value));
+        self.complete();
+    }
+
+    fn complete(&mut self) {
+        if !self.stack.is_empty() && self.last_op != -1 {
             let node = self.pop();
             self.stmts.push(Stmt { node, loc: self.last_op });
             self.last_op = -1;
         }
     }
 
-    fn var(&mut self, place: u8) -> u64
-    {
-        match self.vars.get(place as usize)
-        {
-            Some(local) =>
-            {
+    fn var(&mut self, place: u8) -> u64 {
+        match self.vars.get(place as usize) {
+            Some(local) => {
                 let name = local.name;
                 *self.refs.entry(name).or_default() += 1;
+
                 name
             }
             None => ERROR_VAR,
         }
     }
 
-    fn register(&mut self, local: Local)
-    {
-        if self.vars.is_empty()
-        {
+    fn register(&mut self, local: Local) {
+        if self.vars.is_empty() {
+            self.vars.reserve(16);
             self.vars.push(Local { name: ERROR_VAR, flags: 0 });
         }
+
         self.vars.insert(0, local);
     }
 
-    pub fn params(&self) -> &[Local]
-    {
+    pub fn locals(&self) -> impl Iterator<Item = u64> {
+        self.vars.iter().map(|local| local.name)
+    }
+
+    pub fn params(&self) -> &[Local] {
         let n = self.f.params as usize;
-        if self.vars.len() <= n
-        {
+        if self.vars.len() <= n {
             return &[];
         }
+
         let end = self.vars.len() - 1;
+
         &self.vars[end - n..end]
     }
 
-    pub fn run(&mut self)
-    {
-        while let Some(start) = self.next_location()
-        {
-            let Some(mut pos) = self.pos_of(start)
-            else
-            {
+    pub fn run(&mut self) {
+        while let Some(start) = self.next_location() {
+            let Some(mut pos) = self.pos_of(start) else {
                 self.fault = Some(format!("a jump lands inside an opcode at {start:#x}"));
                 self.handled(start);
                 continue;
             };
-            loop
-            {
+
+            loop {
                 let inst = &self.f.insts[pos];
                 let at = self.rel(inst.at);
                 self.handled[pos] = true;
-                if at > self.max_loc
-                {
+
+                if at > self.max_loc {
                     self.max_loc = at;
                 }
-                if self.last_op == -1
-                {
+
+                if self.last_op == -1 {
                     self.last_op = at;
                 }
-                if self.has_loc[pos]
-                {
+
+                if self.has_loc[pos] {
                     self.waiting.remove(&at);
-                    let late = if let Some(l) = self.locs.get_mut(&at)
-                    {
+                    self.half_ternary(at);
+
+                    let late = if let Some(l) = self.locs.get_mut(&at) {
                         l.handled = true;
+
                         std::mem::take(&mut l.late)
-                    }
-                    else
-                    {
+                    } else {
                         Vec::new()
                     };
-                    for op in late.into_iter().rev()
-                    {
+
+                    for op in late.into_iter().rev() {
                         self.late(op);
                     }
                 }
+
                 let next = self
                     .f
                     .insts
                     .get(pos + 1)
                     .map_or((self.f.end - self.f.address) as i32, |i| self.rel(i.at));
-                if self.handle(inst, at, next)
-                {
+
+                if self.handle(inst, at, next) {
                     break;
                 }
+
                 pos += 1;
-                if pos >= self.f.insts.len()
-                {
+                if pos >= self.f.insts.len() {
                     break;
                 }
             }
         }
+
+        self.locs.clear();
+        self.stack.clear();
+        self.object = None;
+        self.field = None;
     }
 
-    fn late(&mut self, op: Late)
-    {
-        match op
-        {
-            Late::Op { left, op } =>
-            {
+    fn half_ternary(&mut self, at: i32) {
+        if !matches!(self.peek(), Some(node) if !matches!(node, Node::Empty(_))) {
+            return;
+        }
+
+        let [.., first, second] = &self.stmts[..] else { return };
+        let (Some(test), Some(over)) = (first.node.jump(), second.node.jump()) else {
+            return;
+        };
+
+        let fits = over.kind == JumpKind::Goto && over.target == at && test.kind.conditional() && test.target > over.at;
+        let Some(cond) = test.cond.as_deref().filter(|_| fits) else {
+            return;
+        };
+
+        let (cond, reverse) = (cond.clone().into_bool(), test.kind != JumpKind::OnFalse);
+        self.last_op = first.loc;
+        self.stmts.truncate(self.stmts.len() - 2);
+        self.late(Late::Ternary {
+            cond,
+            value: MISSING,
+            reverse,
+        });
+    }
+
+    fn late(&mut self, op: Late) {
+        match op {
+            Late::Op { left, op } => {
                 let right = self.pop();
                 if op == "&&"
                     && let Some(node) = self.is_false(&left, &right)
                 {
                     self.push(node);
+
                     return;
                 }
+
                 self.push(Node::Binary {
                     op,
-                    a: Box::new(left),
-                    b: Box::new(right),
+                    sides: Rc::new([left, right]),
                     boolish: op != "??",
                 });
             }
-            Late::Ternary { cond, value, reverse } =>
-            {
+            Late::Ternary { cond, value, reverse } => {
                 let last = self.pop();
-                if reverse && let Some(node) = self.coalesce(&cond, &last, &value)
-                {
+                if reverse && let Some(node) = self.coalesce(&cond, &last, &value) {
                     self.push(node);
+
                     return;
                 }
-                if !reverse && let Some(node) = self.safe_access(&cond, &value, &last)
-                {
+
+                if !reverse && let Some(node) = self.safe_access(&cond, &value, &last) {
                     self.push(node);
+
                     return;
                 }
-                let node = match reverse
-                {
-                    true => Node::Ternary(Box::new(cond), Box::new(last), Box::new(value)),
-                    false => Node::Ternary(Box::new(cond), Box::new(value), Box::new(last)),
+
+                let node = match reverse {
+                    true => Node::Ternary(Rc::new([cond, last, value])),
+                    false => Node::Ternary(Rc::new([cond, value, last])),
                 };
+
                 self.push(node);
             }
         }
     }
 
-    fn coalesce(&mut self, cond: &Node, defined: &Node, otherwise: &Node) -> Option<Node>
-    {
+    fn coalesce(&mut self, cond: &Node, defined: &Node, otherwise: &Node) -> Option<Node> {
         let Node::IsDefined(inner) = cond else { return None };
         let t = inner.var()?;
-        if defined.var() != Some(t) || t != self.temps.tmp || self.temps.tmp == 0
-        {
+        if defined.var() != Some(t) {
             return None;
         }
-        let last = self.stmts.last()?;
-        let Node::Set { left, right, op: None, .. } = &last.node
-        else
-        {
-            return None;
-        };
-        if left.var() != Some(t)
-        {
-            return None;
-        }
-        let a = (**right).clone();
-        let loc = last.loc;
-        self.stmts.pop();
-        self.last_op = loc;
+
+        let a = self.take_tmp_set(t)?;
+
         Some(Node::Binary {
             op: "??",
-            a: Box::new(a),
-            b: Box::new(otherwise.clone()),
+            sides: Rc::new([a, otherwise.clone()]),
             boolish: false,
         })
     }
 
-    fn take_tmp_set(&mut self, t: u64) -> Option<Node>
-    {
-        if t != self.temps.tmp || self.temps.tmp == 0
-        {
+    fn take_tmp_set(&mut self, t: u64) -> Option<Node> {
+        if t != self.temps.tmp || self.temps.tmp == 0 {
             return None;
         }
+
         let last = self.stmts.last()?;
-        let Node::Set { left, right, op: None, .. } = &last.node
-        else
-        {
+        let Node::Set { sides, op: None, .. } = &last.node else {
             return None;
         };
-        if left.var() != Some(t)
-        {
+
+        if sides[0].var() != Some(t) {
             return None;
         }
-        let a = (**right).clone();
+
+        let a = sides[1].clone();
         let loc = last.loc;
         self.stmts.pop();
         self.last_op = loc;
+
         Some(a)
     }
 
-    fn safe_access(&mut self, cond: &Node, value: &Node, otherwise: &Node) -> Option<Node>
-    {
+    fn safe_access(&mut self, cond: &Node, value: &Node, otherwise: &Node) -> Option<Node> {
         let Node::IsDefined(inner) = cond else { return None };
         let t = inner.var()?;
-        let Node::Access(object, field) = value else { return None };
-        if object.var() != Some(t) || !matches!(otherwise, Node::Undefined) || !matches!(**field, Node::Var(_) | Node::Word("size"))
-        {
+        let Node::Access(parts) = value else { return None };
+        let [object, field] = &**parts;
+        if object.var() != Some(t) || !matches!(otherwise, Node::Undefined) || !matches!(field, Node::Var(_) | Node::Word("size")) {
             return None;
         }
+
         let a = self.take_tmp_set(t)?;
-        Some(Node::SafeAccess(Box::new(a), field.clone()))
+
+        Some(Node::SafeAccess(Rc::new([a, field.clone()])))
     }
 
-    fn is_false(&mut self, left: &Node, right: &Node) -> Option<Node>
-    {
+    fn is_false(&mut self, left: &Node, right: &Node) -> Option<Node> {
         let Node::IsDefined(inner) = left else { return None };
         let t = inner.var()?;
-        let Node::Binary { op, a, b, .. } = right else { return None };
-        if a.var() != Some(t) || b.int() != Some(0) || !matches!(*op, "==" | "!=")
-        {
+        let Node::Binary { op, sides, .. } = right else { return None };
+        if sides[0].var() != Some(t) || sides[1].int() != Some(0) || !matches!(*op, "==" | "!=") {
             return None;
         }
+
         let not = *op == "!=";
         let value = self.take_tmp_set(t)?;
+
         Some(Node::IsFalse {
-            value: Box::new(value),
+            value: Rc::new(value),
             not,
         })
     }
 
-    fn fail(&mut self, words: String)
-    {
-        if self.fault.is_none()
-        {
+    fn fail(&mut self, words: String) {
+        if self.fault.is_none() {
             self.fault = Some(words);
         }
     }
 
-    fn handle(&mut self, inst: &Inst, at: i32, next: i32) -> bool
-    {
+    fn handle(&mut self, inst: &Inst, at: i32, next: i32) -> bool {
         use Op::*;
+
         let op = inst.op;
-        match (op, &inst.arg)
-        {
+        match (op, &inst.arg) {
             (CheckClearParams, _) => self.last_op = -1,
-            (SafeCreateLocalVariables | IwRegisterMultipleVariables, Arg::Locals(locals)) =>
-            {
+            (SafeCreateLocalVariables | IwRegisterMultipleVariables, Arg::Locals(locals)) => {
                 let mut va = false;
-                for local in locals
-                {
+                for local in locals {
                     let mut local = *local;
-                    if va
-                    {
+                    if va {
                         local.flags |= 0x80;
                         va = false;
                     }
-                    if local.flags & VAR_VARIADIC != 0
-                    {
+
+                    if local.flags & VAR_VARIADIC != 0 {
                         va = true;
                     }
+
                     self.register(local);
                 }
+
                 self.last_op = -1;
             }
-            (IwRegisterVariable, Arg::Hash(name)) =>
-            {
+            (IwRegisterVariable, Arg::Hash(name)) => {
                 self.register(Local { name: *name, flags: 0 });
                 self.last_op = -1;
             }
@@ -490,74 +522,35 @@ impl<'a> Ctx<'a>
                 | GetNegUnsignedInteger,
                 Arg::Int(v),
             ) => self.push(Node::Int { value: *v, boolish: true }),
-            (GetByte | GetShort | GetInteger | GetUnsignedInteger | GetUnsignedShort, Arg::AnimTree(tree)) =>
-            {
+            (GetByte | GetShort | GetInteger | GetUnsignedInteger | GetUnsignedShort | IwGetAnimationTree, Arg::AnimTree(tree)) => {
                 let node = self.anim_tree_node(tree.clone());
                 self.push(node);
             }
             (GetFloat, Arg::Float(v)) => self.push(Node::Float(*v)),
-            (GetVector, Arg::Vector(v)) => self.push(Node::Vector(
-                Box::new(Node::Float(v[0])),
-                Box::new(Node::Float(v[1])),
-                Box::new(Node::Float(v[2])),
-            )),
-            (VectorConstant, Arg::Vector(v)) => self.push(Node::Vector(
-                Box::new(Node::Float(v[0])),
-                Box::new(Node::Float(v[1])),
-                Box::new(Node::Float(v[2])),
-            )),
-            (Vector, _) =>
-            {
+            (GetVector | VectorConstant, Arg::Vector(v)) => {
+                self.push(Node::Vector(Rc::new([Node::Float(v[0]), Node::Float(v[1]), Node::Float(v[2])])))
+            }
+            (Vector, _) => {
                 let (x, y, z) = (self.pop(), self.pop(), self.pop());
-                self.push(Node::Vector(Box::new(x), Box::new(y), Box::new(z)));
+                self.push(Node::Vector(Rc::new([x, y, z])));
             }
-            (VectorScale, _) =>
-            {
+            (T10GetVector2 | T10GetVector4, Arg::Floats(v)) => self.push(Node::Vector(v.iter().map(|v| Node::Float(*v)).collect())),
+            (T10Vector2 | T10Vector4, _) => {
+                let count = if op == T10Vector2 { 2 } else { 4 };
+                let parts = (0..count).map(|_| self.pop()).collect();
+                self.push(Node::Vector(parts));
+            }
+            (VectorScale, _) => {
                 let (vector, factor) = (self.pop(), self.pop());
-                self.push(Node::Mult {
-                    name: "vectorscale",
-                    caller: false,
-                    args: vec![vector, factor],
-                    kind: MultKind::Statement,
-                    boolish: false,
-                    bare: false,
-                });
+                self.push(Node::mult("vectorscale", MultKind::Statement, vec![vector, factor]));
             }
-            (GetHash | GetHash32, Arg::Hash(h)) => self.push(Node::Hash {
-                value: *h,
-                prefix: "#",
-                canon: false,
-            }),
-            (IwGetDVarHash, Arg::Hash(h)) => self.push(Node::Hash {
-                value: *h,
-                prefix: "@",
-                canon: false,
-            }),
-            (IwGetResourceHash, Arg::Hash(h)) => self.push(Node::Hash {
-                value: *h,
-                prefix: "%",
-                canon: false,
-            }),
-            (IwGetTagHash, Arg::Hash(h)) => self.push(Node::Hash {
-                value: *h,
-                prefix: "t",
-                canon: false,
-            }),
-            (T10GetScrHash, Arg::Hash(h)) => self.push(Node::Hash {
-                value: *h,
-                prefix: "s",
-                canon: false,
-            }),
-            (SatGetOmnVarHash, Arg::Hash(h)) => self.push(Node::Hash {
-                value: *h,
-                prefix: "o",
-                canon: false,
-            }),
-            (IwGetLocalizedHash, Arg::Hash(h)) => self.push(Node::Hash {
-                value: *h,
-                prefix: "&",
-                canon: false,
-            }),
+            (GetHash | GetHash32, Arg::Hash(h)) => self.push(Node::hash(*h, "#")),
+            (IwGetDVarHash, Arg::Hash(h)) => self.push(Node::hash(*h, "@")),
+            (IwGetResourceHash, Arg::Hash(h)) => self.push(Node::hash(*h, "%")),
+            (IwGetTagHash, Arg::Hash(h)) => self.push(Node::hash(*h, "t")),
+            (T10GetScrHash, Arg::Hash(h)) => self.push(Node::hash(*h, "s")),
+            (SatGetOmnVarHash, Arg::Hash(h)) => self.push(Node::hash(*h, "o")),
+            (IwGetLocalizedHash, Arg::Hash(h)) => self.push(Node::hash(*h, "&")),
             (GetString, Arg::Str(text)) => self.push(Node::Str {
                 text: text.clone(),
                 istr: false,
@@ -566,18 +559,11 @@ impl<'a> Ctx<'a>
                 text: text.clone(),
                 istr: true,
             }),
-            (IwGetAnimationTree, Arg::AnimTree(tree)) =>
-            {
-                let node = self.anim_tree_node(tree.clone());
-                self.push(node);
-            }
-            (IwGetAnimation, Arg::Anim(tree, anim)) =>
-            {
+            (IwGetAnimation, Arg::Anim(tree, anim)) => {
                 let node = self.anim_node(tree.clone(), anim.clone());
                 self.push(node);
             }
-            (GetObjectType, Arg::Hash(class)) =>
-            {
+            (GetObjectType, Arg::Hash(class)) => {
                 self.push(Node::Empty("emptypos_getobjecttype"));
                 self.push(Node::New { class: *class, call: None });
             }
@@ -586,22 +572,21 @@ impl<'a> Ctx<'a>
                 | IwJumpBack,
                 Arg::Jump(target),
             ) => self.jump(op, at, self.rel(*target), next),
-            (JumpOnFalseExpr | JumpOnTrueExpr | JumpOnDefinedExpr, Arg::Jump(target)) =>
-            {
+            (JumpOnFalseExpr | JumpOnTrueExpr | JumpOnDefinedExpr, Arg::Jump(target)) => {
                 let target = self.rel(*target);
                 let left = self.pop();
-                let op = match op
-                {
+                let op = match op {
                     JumpOnFalseExpr => "&&",
                     JumpOnTrueExpr => "||",
                     _ => "??",
                 };
+
                 self.push_location(target).late.push(Late::Op { left, op });
             }
-            (EndSwitch | IwEndSwitch, Arg::Jump(target)) =>
-            {
+            (EndSwitch | IwEndSwitch, Arg::Jump(target)) => {
                 let target = self.rel(*target);
                 self.push_location(target);
+
                 self.push(Node::Jump(super::node::Jump {
                     kind: JumpKind::EndSwitch,
                     cond: None,
@@ -609,100 +594,85 @@ impl<'a> Ctx<'a>
                     at,
                     special: Special::None,
                 }));
+
                 self.complete();
             }
-            (Switch | IwSwitch, Arg::Switch(cases, end)) =>
-            {
+            (Switch | IwSwitch, Arg::Switch(cases, end)) => {
                 let value = self.pop();
                 let mut out = Vec::new();
-                for (case, target) in cases
-                {
+                for (case, target) in cases {
                     let target = self.rel(*target);
                     self.push_location(target);
-                    let node = match case
-                    {
+
+                    let node = match case {
                         CaseValue::Default => None,
                         CaseValue::Int(v) => Some(Node::Int { value: *v, boolish: false }),
                         CaseValue::Str(t) => Some(Node::Str {
                             text: t.clone(),
                             istr: false,
                         }),
-                        CaseValue::Hash(h, prefix) => Some(Node::Hash {
-                            value: *h,
-                            prefix,
-                            canon: false,
-                        }),
+                        CaseValue::Hash(h, prefix) => Some(Node::hash(*h, prefix)),
                     };
+
                     out.push((node, target));
                 }
+
                 let end = self.rel(*end);
                 self.push(Node::SwitchPre {
-                    value: Box::new(value),
+                    value: Rc::new(value),
                     cases: out,
                     end,
                 });
+
                 self.complete();
-                self.push_location(next);
+                if self.pos_of(end).is_some() {
+                    self.push_location(end);
+                }
+
                 return true;
             }
-            (EvalArrayRef, _) =>
-            {
+            (EvalArrayRef, _) => {
                 self.object = Some(self.field());
                 let key = self.pop();
-                self.field = Some(Node::Index(Box::new(self.object()), Box::new(key)));
+                self.field = Some(Node::Index(Rc::new([self.object(), key])));
             }
-            (EvalArray, _) =>
-            {
+            (EvalArray, _) => {
                 let array = self.pop();
                 let key = self.pop();
-                self.push(Node::Index(Box::new(array), Box::new(key)));
+                self.push(Node::Index(Rc::new([array, key])));
             }
             (CreateArray, _) => self.push(Node::Array(Vec::new())),
-            (AddToArray | IwAppendToArray, _) =>
-            {
-                let key = match op
-                {
+            (AddToArray | IwAppendToArray, _) => {
+                let key = match op {
                     AddToArray => Some(self.pop()),
                     _ => None,
                 };
+
                 let value = self.pop();
                 let front = self.vm.adds_at_front();
-                match self.stack.last_mut()
-                {
-                    Some(Node::Array(items)) => match front
-                    {
+                match self.stack.last_mut() {
+                    Some(Node::Array(items)) => match front {
                         true => items.insert(0, (key, value)),
                         false => items.push((key, value)),
                     },
-                    _ =>
-                    {
+                    _ => {
                         let array = self.pop();
                         let mut args = vec![array];
                         args.extend(key);
                         args.push(value);
-                        self.push(Node::Mult {
-                            name: "$addtoarray",
-                            caller: false,
-                            args,
-                            kind: MultKind::Statement,
-                            boolish: false,
-                            bare: false,
-                        });
+                        self.push(Node::mult("$addtoarray", MultKind::Statement, args));
                     }
                 }
             }
             (CreateStruct, _) => self.push(Node::Struct(Vec::new())),
-            (AddToStruct | IwAddToStruct, arg) =>
-            {
-                let key = match arg
-                {
+            (AddToStruct | IwAddToStruct, arg) => {
+                let key = match arg {
                     Arg::Hash(h) => Node::Hash {
                         value: *h,
                         prefix: "#",
                         canon: true,
                     },
-                    _ => match self.pop()
-                    {
+                    _ => match self.pop() {
                         Node::Hash { value, prefix, .. } => Node::Hash {
                             value,
                             prefix,
@@ -711,151 +681,99 @@ impl<'a> Ctx<'a>
                         other => other,
                     },
                 };
+
                 let value = self.pop();
                 let front = self.vm.adds_at_front();
-                match self.stack.last_mut()
-                {
-                    Some(Node::Struct(items)) => match front
-                    {
+                match self.stack.last_mut() {
+                    Some(Node::Struct(items)) => match front {
                         true => items.insert(0, (key, value)),
                         false => items.push((key, value)),
                     },
-                    _ =>
-                    {
+                    _ => {
                         let target = self.pop();
-                        self.push(Node::Mult {
-                            name: "addtostruct",
-                            caller: false,
-                            args: vec![target, key, value],
-                            kind: MultKind::Statement,
-                            boolish: false,
-                            bare: false,
-                        });
+                        self.push(Node::mult("addtostruct", MultKind::Statement, vec![target, key, value]));
                     }
                 }
             }
             (CastFieldObject, _) => self.object = Some(self.pop()),
-            (SetVariableField, _) =>
-            {
-                if !matches!(self.peek(), Some(Node::Delta { .. }))
-                {
+            (SetVariableField, _) => {
+                if !matches!(self.peek(), Some(Node::Delta { .. })) {
                     let value = self.pop();
-                    self.push(Node::Set {
-                        left: Box::new(self.field()),
-                        right: Box::new(value),
-                        op: None,
-                        cached: false,
-                    });
+                    self.push(Node::set(self.field(), value));
                 }
+
                 self.complete();
             }
-            (SetVariableFieldRef, Arg::Hash(name)) =>
-            {
+            (SetVariableFieldRef, Arg::Hash(name)) => {
                 let value = self.pop();
-                let left = Node::Access(Box::new(self.object()), Box::new(Node::Var(*name)));
-                let node = Node::Set {
-                    left: Box::new(left),
-                    right: Box::new(value),
-                    op: None,
-                    cached: false,
-                };
+                let left = Node::Access(Rc::new([self.object(), Node::Var(*name)]));
+                let node = Node::set(left, value);
                 self.field = Some(node.clone());
                 self.push(node);
                 self.complete();
             }
-            (ClearFieldVariable | ClearFieldVariableOnStack | IwClearFieldVariableRef, arg) =>
-            {
-                let name = match (op, arg)
-                {
+            (ClearFieldVariable | ClearFieldVariableOnStack | IwClearFieldVariableRef, arg) => {
+                let name = match (op, arg) {
                     (ClearFieldVariableOnStack, _) => self.pop(),
-                    (IwClearFieldVariableRef, Arg::Var(v)) =>
-                    {
+                    (IwClearFieldVariableRef, Arg::Var(v)) => {
                         let v = self.var(*v);
-                        self.push(Node::Set {
-                            left: Box::new(Node::Var(v)),
-                            right: Box::new(Node::Undefined),
-                            op: None,
-                            cached: false,
-                        });
-                        self.complete();
+                        self.assign(Node::Var(v), Node::Undefined);
+
                         return false;
                     }
                     (_, Arg::Hash(h)) => Node::Var(*h),
                     _ => Node::Word("<error field>"),
                 };
-                let left = Node::Access(Box::new(self.object()), Box::new(name));
-                self.push(Node::Set {
-                    left: Box::new(left),
-                    right: Box::new(Node::Undefined),
-                    op: None,
-                    cached: false,
-                });
-                self.complete();
+
+                let left = Node::Access(Rc::new([self.object(), name]));
+                self.assign(left, Node::Undefined);
             }
-            (ClearArray, _) =>
-            {
+            (ClearArray, _) => {
                 let key = self.pop();
-                let left = Node::Index(Box::new(self.field()), Box::new(key));
-                self.push(Node::Set {
-                    left: Box::new(left),
-                    right: Box::new(Node::Undefined),
-                    op: None,
-                    cached: false,
-                });
-                self.complete();
+                let left = Node::Index(Rc::new([self.field(), key]));
+                self.assign(left, Node::Undefined);
             }
-            (EvalSelfFieldVariable, Arg::Hash(name)) =>
-            {
+            (EvalSelfFieldVariable, Arg::Hash(name)) => {
                 self.object = Some(Node::SelfValue);
-                self.push(Node::Access(Box::new(Node::SelfValue), Box::new(Node::Var(*name))));
+                self.push(Node::Access(Rc::new([Node::SelfValue, Node::Var(*name)])));
             }
-            (EvalGlobalObjectFieldVariable, Arg::GlobalField(global, name)) =>
-            {
+            (EvalGlobalObjectFieldVariable, Arg::GlobalField(global, name)) => {
                 self.object = Some(Node::Var(*global));
-                self.push(Node::Access(Box::new(Node::Var(*global)), Box::new(Node::Var(*name))));
+                self.push(Node::Access(Rc::new([Node::Var(*global), Node::Var(*name)])));
             }
-            (IwEvalLevelFieldVariable | IwEvalAnimFieldVar | IwEvalSelfFieldVar, Arg::Hash(name)) =>
-            {
+            (IwEvalLevelFieldVariable | IwEvalAnimFieldVar | IwEvalSelfFieldVar, Arg::Hash(name)) => {
                 let base = self.global_word(op);
                 self.object = Some(base.clone());
-                self.push(Node::Access(Box::new(base), Box::new(Node::Var(*name))));
+                self.push(Node::Access(Rc::new([base, Node::Var(*name)])));
             }
-            (IwEvalLevelFieldVariableRef | IwEvalAnimFieldVarRef | IwEvalSelfFieldVarRef, Arg::Hash(name)) =>
-            {
+            (IwEvalLevelFieldVariableRef | IwEvalAnimFieldVarRef | IwEvalSelfFieldVarRef, Arg::Hash(name)) => {
                 let base = self.global_word(op);
                 self.object = Some(base.clone());
-                self.field = Some(Node::Access(Box::new(base), Box::new(Node::Var(*name))));
+                self.field = Some(Node::Access(Rc::new([base, Node::Var(*name)])));
             }
-            (IwSetLevelFieldVariable | IwSetAnimFieldVar | IwSetSelfFieldVar, Arg::Hash(name)) =>
-            {
+            (IwSetLevelFieldVariable | IwSetAnimFieldVar | IwSetSelfFieldVar, Arg::Hash(name)) => {
                 let base = self.global_word(op);
                 let value = self.pop();
-                let left = Node::Access(Box::new(base), Box::new(Node::Var(*name)));
-                self.push(Node::Set {
-                    left: Box::new(left),
-                    right: Box::new(value),
-                    op: None,
-                    cached: false,
-                });
-                self.complete();
+                let left = Node::Access(Rc::new([base, Node::Var(*name)]));
+                self.assign(left, value);
             }
-            (CastAndEvalFieldVariable, Arg::Hash(name)) =>
-            {
+            (CastAndEvalFieldVariable, Arg::Hash(name)) => {
                 let object = self.pop();
                 self.object = Some(object.clone());
-                self.push(Node::Access(Box::new(object), Box::new(Node::Var(*name))));
+                self.push(Node::Access(Rc::new([object, Node::Var(*name)])));
             }
-            (EvalFieldVariable, Arg::Hash(name)) => self.push(Node::Access(Box::new(self.object()), Box::new(Node::Var(*name)))),
-            (EvalFieldVariableRef, Arg::Hash(name)) => self.field = Some(Node::Access(Box::new(self.object()), Box::new(Node::Var(*name)))),
-            (EvalFieldVariableOnStack, _) =>
-            {
-                let name = self.pop();
-                self.push(Node::Access(Box::new(self.object()), Box::new(name)));
+            (EvalFieldVariable, Arg::Hash(name)) => {
+                self.cast_call();
+                self.push(Node::Access(Rc::new([self.object(), Node::Var(*name)])));
             }
-            (EvalFieldVariableOnStackRef, _) =>
-            {
+            (EvalFieldVariableRef, Arg::Hash(name)) => self.field = Some(Node::Access(Rc::new([self.object(), Node::Var(*name)]))),
+            (EvalFieldVariableOnStack, _) => {
                 let name = self.pop();
-                self.field = Some(Node::Access(Box::new(self.object()), Box::new(name)));
+                self.push(Node::Access(Rc::new([self.object(), name])));
+            }
+            (EvalFieldVariableOnStackRef, _) => {
+                let name = self.pop();
+                self.field = Some(Node::Access(Rc::new([self.object(), name])));
             }
             (CastCanon, _) => {}
             (
@@ -868,10 +786,8 @@ impl<'a> Ctx<'a>
                 | IwEvalLocalVariableCached4
                 | IwEvalLocalVariableCached5,
                 arg,
-            ) =>
-            {
-                let place = match (op, arg)
-                {
+            ) => {
+                let place = match (op, arg) {
                     (_, Arg::Var(v)) => *v,
                     (IwEvalLocalVariableCached0, _) => 0,
                     (IwEvalLocalVariableCached1, _) => 1,
@@ -880,229 +796,163 @@ impl<'a> Ctx<'a>
                     (IwEvalLocalVariableCached4, _) => 4,
                     _ => 5,
                 };
+
                 let name = self.var(place);
                 self.push(Node::Var(name));
             }
-            (T9EvalLocalVariableCachedDouble, Arg::Vars(a, b)) =>
-            {
+            (T9EvalLocalVariableCachedDouble, Arg::Vars(a, b)) => {
                 let (a, b) = (self.var(*a), self.var(*b));
                 self.push(Node::Var(a));
                 self.push(Node::Var(b));
             }
-            (SetLocalVariableCached | SetLocalVariableCachedOnStack, Arg::Var(v)) =>
-            {
+            (T10EvalLocalVariableCachedTriple, Arg::Vars3(a, b, c)) => {
+                for place in [*a, *b, *c] {
+                    let name = self.var(place);
+                    self.push(Node::Var(name));
+                }
+            }
+            (SetLocalVariableCached | SetLocalVariableCachedOnStack, Arg::Var(v)) => {
                 let name = self.var(*v);
                 let value = self.pop();
-                if op == SetLocalVariableCached
-                {
+                if op == SetLocalVariableCached {
                     self.field = Some(Node::Var(name));
                 }
+
                 self.push(Node::Set {
-                    left: Box::new(Node::Var(name)),
-                    right: Box::new(value),
+                    sides: Rc::new([Node::Var(name), value]),
                     op: None,
                     cached: true,
                 });
+
                 self.complete();
             }
-            (EvalLocalVariableRefCached, Arg::Var(v)) =>
-            {
+            (EvalLocalVariableRefCached, Arg::Var(v)) => {
                 let name = self.var(*v);
                 self.field = Some(Node::Var(name));
             }
-            (EvalLocalVariableDefined, Arg::Var(v)) =>
-            {
+            (EvalLocalVariableDefined, Arg::Var(v)) => {
                 let name = self.var(*v);
-                self.push(Node::IsDefined(Box::new(Node::Var(name))));
+                self.push(Node::IsDefined(Rc::new(Node::Var(name))));
             }
-            (IwEvalLocalArrayCached, Arg::Var(v)) =>
-            {
+            (IwEvalLocalArrayCached, Arg::Var(v)) => {
                 let name = self.var(*v);
                 let key = self.pop();
-                self.push(Node::Index(Box::new(Node::Var(name)), Box::new(key)));
+                self.push(Node::Index(Rc::new([Node::Var(name), key])));
             }
-            (IwEvalLocalVariableObjectCached | EvalFieldObjectFromRef, Arg::Var(v)) =>
-            {
+            (IwEvalLocalVariableObjectCached | EvalFieldObjectFromRef, Arg::Var(v)) => {
                 let name = self.var(*v);
                 self.object = Some(Node::Var(name));
             }
-            (IwEvalArrayCachedField | T9EvalArrayCached, Arg::Var(v)) =>
-            {
+            (IwEvalArrayCachedField | T9EvalArrayCached, Arg::Var(v)) => {
                 let name = self.var(*v);
                 let key = self.pop();
-                let node = Node::Index(Box::new(Node::Var(name)), Box::new(key));
-                match op
-                {
+                let node = Node::Index(Rc::new([Node::Var(name), key]));
+                match op {
                     T9EvalArrayCached => self.push(node),
                     _ => self.field = Some(node),
                 }
             }
-            (FirstArrayKey, _) =>
-            {
+            (FirstArrayKey, _) => {
                 let array = self.pop();
-                self.push(Node::Mult {
-                    name: "firstarray",
-                    caller: false,
-                    args: vec![array],
-                    kind: MultKind::FirstArray,
-                    boolish: false,
-                    bare: false,
-                });
+                self.push(Node::mult("firstarray", MultKind::FirstArray, vec![array]));
             }
-            (FirstArrayKeyCached, Arg::Var(v)) =>
-            {
+            (FirstArrayKeyCached, Arg::Var(v)) => {
                 let name = self.var(*v);
-                self.push(Node::Mult {
-                    name: "firstarray",
-                    caller: false,
-                    args: vec![Node::Var(name)],
-                    kind: MultKind::FirstArray,
-                    boolish: false,
-                    bare: false,
-                });
+                self.push(Node::mult("firstarray", MultKind::FirstArray, vec![Node::Var(name)]));
             }
-            (SetNextArrayKeyCached | NextArrayKey, arg) =>
-            {
+            (SetNextArrayKeyCached | NextArrayKey, arg) => {
                 let (array, thing) = (self.pop(), self.pop());
-                match arg
-                {
-                    Arg::Var(v) =>
-                    {
+                match arg {
+                    Arg::Var(v) => {
                         let name = self.var(*v);
-                        self.push(Node::Mult {
-                            name: "nextarray",
-                            caller: false,
-                            args: vec![array, thing, Node::Var(name)],
-                            kind: MultKind::NextArray,
-                            boolish: false,
-                            bare: false,
-                        });
+                        self.push(Node::mult("nextarray", MultKind::NextArray, vec![array, thing, Node::Var(name)]));
                         self.complete();
                     }
-                    _ => self.push(Node::Mult {
-                        name: "nextarray",
-                        caller: false,
-                        args: vec![array, thing],
-                        kind: MultKind::NextArray,
-                        boolish: false,
-                        bare: false,
-                    }),
+                    _ => self.push(Node::mult("nextarray", MultKind::NextArray, vec![array, thing])),
                 }
             }
-            (T9IteratorKey | T9IteratorVal | T9IteratorNext, _) =>
-            {
+            (T9IteratorKey | T9IteratorVal | T9IteratorNext, _) => {
                 let it = self.pop();
-                let (name, kind) = match op
-                {
+                let (name, kind) = match op {
                     T9IteratorKey => ("iteratorkey", MultKind::IterKey),
                     T9IteratorVal => ("iteratorval", MultKind::IterVal),
                     _ => ("iteratornext", MultKind::IterNext),
                 };
-                self.push(Node::Mult {
-                    name,
-                    caller: false,
-                    args: vec![it],
-                    kind,
-                    boolish: false,
-                    bare: false,
-                });
+
+                self.push(Node::mult(name, kind, vec![it]));
             }
-            (T9EvalFieldVariableFromObjectCached | T9EvalFieldVariableFromObjectFromRef, Arg::VarField(v, field)) =>
-            {
+            (T9EvalFieldVariableFromObjectCached | T9EvalFieldVariableFromObjectFromRef, Arg::VarField(v, field)) => {
                 let name = self.var(*v);
-                let node = Node::Access(Box::new(Node::Var(name)), Box::new(Node::Var(*field)));
-                match op
-                {
+                let node = Node::Access(Rc::new([Node::Var(name), Node::Var(*field)]));
+                match op {
                     T9EvalFieldVariableFromObjectFromRef => self.push(node),
                     _ => self.field = Some(node),
                 }
             }
-            (T9SetFieldVariableFromObjectFromRef, Arg::VarField(v, field)) =>
-            {
+            (T9SetFieldVariableFromObjectFromRef, Arg::VarField(v, field)) => {
                 let name = self.var(*v);
                 let value = self.pop();
-                let left = Node::Access(Box::new(Node::Var(name)), Box::new(Node::Var(*field)));
-                let node = Node::Set {
-                    left: Box::new(left),
-                    right: Box::new(value),
-                    op: None,
-                    cached: false,
-                };
+                let left = Node::Access(Rc::new([Node::Var(name), Node::Var(*field)]));
+                let node = Node::set(left, value);
                 self.field = Some(node.clone());
                 self.push(node);
                 self.complete();
             }
-            (T9EvalFieldVariableFromGlobalObject, Arg::GlobalField(global, field)) =>
-            {
+            (T9EvalFieldVariableFromGlobalObject, Arg::GlobalField(global, field)) => {
                 self.object = Some(Node::Var(*global));
-                self.field = Some(Node::Access(Box::new(Node::Var(*global)), Box::new(Node::Var(*field))));
+                self.field = Some(Node::Access(Rc::new([Node::Var(*global), Node::Var(*field)])));
             }
-            (T9SetVariableFieldFromEvalArrayRef, _) =>
-            {
+            (T9SetVariableFieldFromEvalArrayRef, _) => {
                 self.object = Some(self.field());
                 let key = self.pop();
-                let left = Node::Index(Box::new(self.object()), Box::new(key));
+                let left = Node::Index(Rc::new([self.object(), key]));
                 self.field = Some(left.clone());
                 let value = self.pop();
-                self.push(Node::Set {
-                    left: Box::new(left),
-                    right: Box::new(value),
-                    op: None,
-                    cached: false,
-                });
-                self.complete();
+                self.assign(left, value);
             }
-            (T9IncLocalVariableCached | T9DecLocalVariableCached, Arg::Var(v)) =>
-            {
+            (T9IncLocalVariableCached | T9DecLocalVariableCached, Arg::Var(v)) => {
                 let name = self.var(*v);
                 let op = if op == T9IncLocalVariableCached { "++" } else { "--" };
                 self.push(Node::Delta {
                     op,
-                    target: Box::new(Node::Var(name)),
+                    target: Rc::new(Node::Var(name)),
                 });
+
                 self.complete();
             }
-            (T9GetVarRef, _) => self.push(Node::VarRef(Box::new(self.field()))),
+            (T9GetVarRef, _) => self.push(Node::VarRef(Rc::new(self.field()))),
             (GetGlobal, Arg::Hash(name)) => self.push(Node::Var(*name)),
             (GetGlobalObject, Arg::Hash(name)) => self.object = Some(Node::Var(*name)),
-            (IwGetLevel | IwGetGame | IwGetAnim | GetWorld | GetClasses, _) =>
-            {
+            (IwGetLevel | IwGetGame | IwGetAnim | GetWorld | GetClasses, _) => {
                 let word = self.global_word(op);
                 self.push(word);
             }
             (IwGetLevelGRef | GetAnimGRef | GetWorldObject | GetClassesObject, _) => self.object = Some(self.global_word(op)),
             (IwGetGameRef, _) => self.field = Some(Node::Word("game")),
-            (SizeOf, _) =>
-            {
+            (SizeOf, _) => {
                 let left = self.pop();
-                self.push(Node::Access(Box::new(left), Box::new(Node::Word("size"))));
+                self.push(Node::Access(Rc::new([left, Node::Word("size")])));
             }
             (PreScriptCall | IwVoidCodePos, _) => self.push(Node::Empty("emptypos_prescriptcall")),
-            (End, _) =>
-            {
+            (End, _) => {
                 self.push(Node::End);
                 self.complete();
-                return self.max_loc <= at;
+
+                return self.max_loc <= at && !self.closes_loop(next);
             }
-            (Return, _) =>
-            {
+            (Return, _) => {
                 let value = self.pop();
-                self.push(Node::Return(Box::new(value)));
+                self.push(Node::Return(Rc::new(value)));
                 self.complete();
-                return self.max_loc <= at;
+
+                return self.max_loc <= at && !self.closes_loop(next);
             }
-            (DecTop | SafeDecTop, _) =>
-            {
-                if let Some(Node::New { call: Some(_), .. }) = self.peek()
-                {
-                }
-                else
-                {
+            (DecTop | SafeDecTop, _) => {
+                if !matches!(self.peek(), Some(Node::New { call: Some(_), .. })) {
                     self.complete();
                 }
             }
-            (Wait | Wait2, _) =>
-            {
+            (Wait | Wait2, _) => {
                 let time = self.pop();
                 self.push(Node::Mult {
                     name: "wait",
@@ -1112,46 +962,34 @@ impl<'a> Ctx<'a>
                     boolish: false,
                     bare: true,
                 });
+
                 self.complete();
             }
-            (WaitFrame, _) =>
-            {
+            (WaitFrame, _) => {
                 let frames = self.pop();
-                self.push(Node::Mult {
-                    name: "waitframe",
-                    caller: false,
-                    args: vec![frames],
-                    kind: MultKind::Statement,
-                    boolish: false,
-                    bare: false,
-                });
+                self.push(Node::mult("waitframe", MultKind::Statement, vec![frames]));
                 self.complete();
             }
             (IwWaitFrame, _) => self.statement("waitframe()"),
             (WaitTillFrameEnd, _) => self.statement("waittillframeend()"),
             (ProfileStop, _) => self.statement("profilestop()"),
             (ProfileStart, _) => self.statement("profilestart()"),
+            (PixBeginEvent, Arg::Hash(h)) => {
+                self.push(Node::mult("pixbeginevent", MultKind::Statement, vec![Node::hash(*h, "#")]));
+                self.complete();
+            }
             (PixEndEvent, _) => self.statement("pixendevent()"),
+            (T7ProfileStart, Arg::Hash(h)) => self.push(Node::mult("profilestart", MultKind::Statement, vec![Node::hash(*h, "#")])),
             (Nop | Unknown35 | Unknown9e, _) => {}
-            (IsDefined, _) =>
-            {
+            (IsDefined, _) => {
                 let v = self.pop();
-                self.push(Node::IsDefined(Box::new(v)));
+                self.push(Node::IsDefined(Rc::new(v)));
             }
-            (T10FlatArgs, _) =>
-            {
+            (T10FlatArgs, _) => {
                 let (array, count) = (self.pop(), self.pop());
-                self.push(Node::Mult {
-                    name: "flat_args",
-                    caller: false,
-                    args: vec![array, count],
-                    kind: MultKind::Statement,
-                    boolish: false,
-                    bare: false,
-                });
+                self.push(Node::mult("flat_args", MultKind::Statement, vec![array, count]));
             }
-            (IwIsTrue, _) =>
-            {
+            (IwIsTrue, _) => {
                 let v = self.pop();
                 self.push(Node::Mult {
                     name: "istrue",
@@ -1162,170 +1000,88 @@ impl<'a> Ctx<'a>
                     bare: false,
                 });
             }
-            (Notify, _) =>
-            {
-                let mut args = vec![self.pop(), self.pop()];
-                if matches!(self.peek(), Some(Node::Empty(_)))
-                {
-                    self.pop();
-                }
-                else if !self.stack.is_empty()
-                {
+            (Notify, _) => {
+                let mut args = self.take(2);
+                if !self.take_mark() && !self.stack.is_empty() {
                     args.push(self.pop());
-                    if matches!(self.peek(), Some(Node::Empty(_)))
-                    {
-                        self.pop();
-                    }
+                    self.take_mark();
                 }
-                self.push(Node::Mult {
-                    name: "notify",
-                    caller: true,
-                    args,
-                    kind: MultKind::Statement,
-                    boolish: false,
-                    bare: false,
-                });
+
+                self.push(Node::on_caller("notify", MultKind::Statement, args));
                 self.complete();
             }
-            (IwNotify | SatEndon, _) =>
-            {
+            (IwNotify | SatEndon, _) => {
                 let name = if op == SatEndon { "endon" } else { "notify" };
                 let mut args = vec![self.pop()];
-                while matches!(self.peek(), Some(n) if !matches!(n, Node::Empty(_)))
-                {
-                    args.push(self.pop());
-                }
-                if matches!(self.peek(), Some(Node::Empty(_)))
-                {
-                    self.pop();
-                }
-                self.push(Node::Mult {
-                    name,
-                    caller: true,
-                    args,
-                    kind: MultKind::Statement,
-                    boolish: false,
-                    bare: false,
-                });
+                self.call_args(&mut args, None);
+                self.push(Node::on_caller(name, MultKind::Statement, args));
                 self.complete();
             }
-            (IwSingleEndon, _) =>
-            {
-                let args = vec![self.pop(), self.pop()];
-                self.push(Node::Mult {
-                    name: "endon",
-                    caller: true,
-                    args,
-                    kind: MultKind::Statement,
-                    boolish: false,
-                    bare: false,
-                });
+            (IwSingleEndon, _) => {
+                let args = self.take(2);
+                self.push(Node::on_caller("endon", MultKind::Statement, args));
                 self.complete();
             }
-            (IwSingleWaitTill, _) =>
-            {
-                let args = vec![self.pop(), self.pop()];
-                self.push(Node::Mult {
-                    name: "waittill",
-                    caller: true,
-                    args,
-                    kind: MultKind::Waittill,
-                    boolish: false,
-                    bare: false,
-                });
+            (IwSingleWaitTill, _) => {
+                let args = self.take(2);
+                self.push(Node::on_caller("waittill", MultKind::Waittill, args));
             }
-            (IwWaitTillMatch, _) =>
-            {
-                let args = vec![self.pop(), self.pop(), self.pop()];
-                self.push(Node::Mult {
-                    name: "waittillmatch",
-                    caller: true,
-                    args,
-                    kind: MultKind::Waittill,
-                    boolish: false,
-                    bare: false,
-                });
+            (IwWaitTillMatch, _) => {
+                let args = self.take(3);
+                self.push(Node::on_caller("waittillmatch", MultKind::Waittill, args));
             }
-            (EndOn | EndOnCallback | T9EndOnCallbackParam, Arg::Count(n)) =>
-            {
-                let name = match op
-                {
+            (EndOn | EndOnCallback | T9EndOnCallbackParam, Arg::Count(n)) => {
+                let name = match op {
                     EndOn => "endon",
                     EndOnCallback => "endoncallback",
                     _ => "endoncallbackparam",
                 };
-                let mut args = vec![self.pop()];
-                for _ in 0..*n
-                {
-                    args.push(self.pop());
-                }
-                self.push(Node::Mult {
-                    name,
-                    caller: true,
-                    args,
-                    kind: MultKind::Statement,
-                    boolish: false,
-                    bare: false,
-                });
+
+                let args = self.take(1 + usize::from(*n));
+                self.push(Node::on_caller(name, MultKind::Statement, args));
                 self.complete();
             }
-            (WaitTill | WaitTillMatch | WaitTillMatchTimeout | WaittillTimeout | WaitTillMatch2, Arg::Count(n)) =>
-            {
-                let (name, added) = match op
-                {
+            (WaitTill | WaitTillMatch | WaitTillMatchTimeout | WaittillTimeout | WaitTillMatch2, Arg::Count(n)) => {
+                let (name, added) = match op {
                     WaitTill => ("waittill", 0),
                     WaitTillMatch => ("waittillmatch", 0),
                     WaitTillMatchTimeout => ("waittillmatchtimeout", 0),
                     WaittillTimeout => ("waittilltimeout", 0),
                     _ => ("waittillmatch", 1),
                 };
-                let mut args = vec![self.pop()];
-                for _ in 0..(*n as usize + added)
-                {
-                    args.push(self.pop());
-                }
-                self.push(Node::Mult {
-                    name,
-                    caller: true,
-                    args,
-                    kind: MultKind::Waittill,
-                    boolish: false,
-                    bare: false,
-                });
+
+                let args = self.take(1 + usize::from(*n) + added);
+                self.push(Node::on_caller(name, MultKind::Waittill, args));
             }
-            (IwSetWaittillVariableFieldCached | IgnoreWaittillVariableFieldCached, arg) =>
-            {
-                let name = match arg
-                {
+            (IwSetWaittillVariableFieldCached | IgnoreWaittillVariableFieldCached, arg) => {
+                let name = match arg {
                     Arg::Var(v) => Node::Var(self.var(*v)),
                     _ => Node::Word("_"),
                 };
-                match self.stack.last_mut()
-                {
+
+                match self.stack.last_mut() {
                     Some(Node::Mult {
                         kind: MultKind::Waittill,
                         args,
                         ..
-                    }) =>
-                    {
+                    }) => {
                         args.push(name.clone());
                         self.field = Some(name);
                     }
-                    _ =>
-                    {
+                    _ => {
                         let prev = self.pop();
-                        let node = match prev
-                        {
-                            Node::WaittillSet { mut names, call } =>
-                            {
+                        let node = match prev {
+                            Node::WaittillSet { mut names, call } => {
                                 names.push(name);
+
                                 Node::WaittillSet { names, call }
                             }
                             other => Node::WaittillSet {
                                 names: vec![name],
-                                call: Box::new(other),
+                                call: Rc::new(other),
                             },
                         };
+
                         self.field = Some(node.clone());
                         self.push(node);
                     }
@@ -1333,40 +1089,33 @@ impl<'a> Ctx<'a>
             }
             (ClearParams, _) if self.vm.waittill_returns() => {}
             (ClearParams, _) => self.complete(),
-            (Inc | Dec, _) =>
-            {
+            (Inc | Dec, _) => {
                 let op = if op == Inc { "++" } else { "--" };
-                let target = match self.field.clone()
-                {
+                let target = match self.field.clone() {
                     Some(f) => f,
                     None => self.pop(),
                 };
+
                 self.push(Node::Delta {
                     op,
-                    target: Box::new(target),
+                    target: Rc::new(target),
                 });
+
                 self.complete();
             }
-            (BoolNot, _) =>
-            {
+            (BoolNot, _) => {
                 let v = self.pop().into_bool();
-                self.push(Node::Unary {
-                    op: "!",
-                    operand: Box::new(v),
-                    boolish: true,
-                });
+                self.push(Node::not(v));
             }
-            (BoolComplement, _) =>
-            {
+            (BoolComplement, _) => {
                 let v = self.pop();
                 self.push(Node::Unary {
                     op: "~",
-                    operand: Box::new(v),
+                    operand: Rc::new(v),
                     boolish: false,
                 });
             }
-            (CastBool, _) =>
-            {
+            (CastBool, _) => {
                 let v = self.pop().into_bool();
                 self.push(v);
             }
@@ -1392,10 +1141,8 @@ impl<'a> Ctx<'a>
                 | T10GreaterThanOrSuperEqualTo
                 | T10LowerThanOrSuperEqualTo,
                 _,
-            ) =>
-            {
-                let (text, boolish) = match op
-                {
+            ) => {
+                let (text, boolish) = match op {
                     BitAnd => ("&", false),
                     BitOr => ("|", false),
                     BitXor => ("^", false),
@@ -1417,12 +1164,12 @@ impl<'a> Ctx<'a>
                     T10GreaterThanOrSuperEqualTo => (">==", true),
                     _ => ("<==", true),
                 };
+
                 let b = self.pop();
                 let a = self.pop();
                 self.push(Node::Binary {
                     op: text,
-                    a: Box::new(a),
-                    b: Box::new(b),
+                    sides: Rc::new([a, b]),
                     boolish,
                 });
             }
@@ -1436,67 +1183,30 @@ impl<'a> Ctx<'a>
                 | CallBuiltinFunction
                 | CallBuiltinMethod,
                 Arg::Call(call),
-            ) =>
-            {
-                let flags = match op
-                {
-                    ScriptThreadCall => THREAD,
-                    ScriptMethodThreadCall => THREAD | SELF_CALL,
-                    ScriptThreadCallEndOn => CHILDTHREAD,
-                    ScriptMethodThreadCallEndOn => CHILDTHREAD | SELF_CALL,
-                    ScriptMethodCall | CallBuiltinMethod => SELF_CALL,
-                    _ => 0,
-                };
-                let mut operands = Vec::new();
-                if flags & SELF_CALL != 0
-                {
+            ) => {
+                let flags = call_flags(op);
+                let mut operands = Vec::with_capacity(2 + usize::from(call.params.unwrap_or(2)));
+                if flags & SELF_CALL != 0 {
                     operands.push(self.pop());
                 }
-                let ns = match call.qualified || call.path
-                {
-                    true => call.ns,
-                    false => self.ns_shown(call.ns),
-                };
-                operands.push(Node::FuncRef {
-                    op: "",
-                    func: call.name,
-                    ns,
-                    script: 0,
-                    path: call.path,
-                });
+
+                operands.push(self.func_ref("", call));
                 let pre = self.call_args(&mut operands, call.params);
                 let kind = self.temps.datatypes.iter().find(|(h, _)| *h == call.name).map(|(_, k)| *k);
-                if let (false, CallBuiltinFunction, Some(kind), [_, value]) = (pre, op, kind, operands.as_slice())
-                {
+                if let (false, CallBuiltinFunction, "", Some(kind), [_, value]) = (pre, op, call.prefix, kind, operands.as_slice()) {
                     let value = value.clone();
                     self.push(Node::IsType {
-                        value: Box::new(value),
+                        value: Rc::new(value),
                         kind,
                     });
+
                     return false;
                 }
-                self.push(Node::Call {
-                    kind: CallKind::Function,
-                    flags,
-                    operands,
-                });
-                self.field = None;
-                self.object = None;
+
+                self.call(CallKind::Function, flags, operands);
             }
-            (GetResolveFunction | GetFunction | IwGetBuiltinFunction | IwGetBuiltinMethod | IwGetLocal, Arg::Call(call)) =>
-            {
-                let ns = match call.qualified || call.path
-                {
-                    true => call.ns,
-                    false => self.ns_shown(call.ns),
-                };
-                self.push(Node::FuncRef {
-                    op: "&",
-                    func: call.name,
-                    ns,
-                    script: 0,
-                    path: call.path,
-                });
+            (GetResolveFunction | GetFunction | IwGetBuiltinFunction | IwGetBuiltinMethod | IwGetLocal, Arg::Call(call)) => {
+                self.push(self.func_ref("&", call))
             }
             (
                 ScriptThreadCallPointer
@@ -1508,82 +1218,51 @@ impl<'a> Ctx<'a>
                 | IwBuiltinFunctionCallPointer
                 | IwBuiltinMethodCallPointer,
                 arg,
-            ) =>
-            {
-                let flags = match op
-                {
-                    ScriptThreadCallPointer => THREAD,
-                    ScriptMethodThreadCallPointer => THREAD | SELF_CALL,
-                    ScriptThreadCallPointerEndOn => CHILDTHREAD,
-                    ScriptMethodThreadCallPointerEndOn => CHILDTHREAD | SELF_CALL,
-                    ScriptMethodCallPointer => SELF_CALL,
-                    IwBuiltinFunctionCallPointer => BUILTIN,
-                    IwBuiltinMethodCallPointer => SELF_CALL | BUILTIN,
-                    _ => 0,
-                };
-                let params = match arg
-                {
+            ) => {
+                let flags = call_flags(op);
+                let params = match arg {
                     Arg::Count(n) => Some(*n),
                     _ => None,
                 };
+
                 let func = self.pop();
-                let mut operands = Vec::new();
-                if flags & SELF_CALL != 0
-                {
+                let mut operands = Vec::with_capacity(2 + usize::from(params.unwrap_or(2)));
+                if flags & SELF_CALL != 0 {
                     operands.push(self.pop());
                 }
+
                 operands.push(func);
                 self.call_args(&mut operands, params);
-                self.push(Node::Call {
-                    kind: CallKind::Pointer,
-                    flags,
-                    operands,
-                });
-                self.field = None;
-                self.object = None;
+                self.call(CallKind::Pointer, flags, operands);
             }
-            (ClassFunctionCall | ClassFunctionThreadCall | ClassFunctionThreadCallEndOn, Arg::ClassCall(params, method)) =>
-            {
+            (ClassFunctionCall | ClassFunctionThreadCall | ClassFunctionThreadCallEndOn, Arg::ClassCall(params, method)) => {
                 let caller = self.pop();
-                let flags = match op
-                {
-                    ClassFunctionThreadCall => THREAD,
-                    ClassFunctionThreadCallEndOn => CHILDTHREAD,
-                    _ => 0,
-                };
-                let constructor = matches!(caller, Node::New { .. }) && flags == 0;
-                let mut operands = Vec::new();
-                if !constructor
-                {
-                    operands.push(caller.clone());
-                    operands.push(Node::Var(*method));
-                }
-                for _ in 0..*params
-                {
-                    operands.push(self.pop());
-                }
-                if matches!(self.peek(), Some(Node::Empty(_)))
-                {
-                    self.pop();
-                }
-                match (constructor, caller)
-                {
-                    (true, Node::New { class, .. }) => self.push(Node::New {
-                        class,
-                        call: Some(Box::new(Node::Call {
+                let flags = call_flags(op);
+                let mut operands = Vec::with_capacity(2 + usize::from(*params));
+                match caller {
+                    Node::New { class, .. } if flags == 0 => {
+                        self.call_args(&mut operands, Some(*params));
+                        let call = Node::Call {
                             kind: CallKind::Params,
-                            flags: 0,
+                            flags,
                             operands,
-                        })),
-                    }),
-                    _ => self.push(Node::Call {
-                        kind: CallKind::Class,
-                        flags,
-                        operands,
-                    }),
+                        };
+
+                        self.push(Node::New {
+                            class,
+                            call: Some(Rc::new(call)),
+                        });
+
+                        self.field = None;
+                        self.object = None;
+                    }
+                    caller => {
+                        operands.push(caller);
+                        operands.push(Node::Var(*method));
+                        self.call_args(&mut operands, Some(*params));
+                        self.call(CallKind::Class, flags, operands);
+                    }
                 }
-                self.field = None;
-                self.object = None;
             }
             (T8cGetLazyFunction, Arg::Lazy(ns, func, script)) => self.push(Node::FuncRef {
                 op: "@",
@@ -1591,22 +1270,15 @@ impl<'a> Ctx<'a>
                 ns: *ns,
                 script: *script,
                 path: false,
+                prefix: "",
             }),
-            (DevOpcode, _) =>
-            {
-                self.push(Node::Mult {
-                    name: "devop",
-                    caller: false,
-                    args: Vec::new(),
-                    kind: MultKind::Statement,
-                    boolish: false,
-                    bare: false,
-                });
+            (DevOpcode, Arg::Int(v)) => {
+                let value = Node::Int { value: *v, boolish: false };
+                self.push(Node::mult("DevOp", MultKind::Statement, vec![value]));
                 self.complete();
             }
             (Abort | Breakpoint | AutoBreakpoint | ErrorBreakpoint | WatchBreakpoint | NotifyBreakpoint | ThreadEndBreakpoint, _) => self
-                .statement(match op
-                {
+                .statement(match op {
                     Abort => "abort()",
                     Breakpoint => "breakpoint()",
                     AutoBreakpoint => "autobreakpoint()",
@@ -1615,30 +1287,28 @@ impl<'a> Ctx<'a>
                     NotifyBreakpoint => "notifybreakpoint()",
                     _ => "threadendbreakpoint()",
                 }),
-            (op, _) =>
-            {
+            (op, _) => {
                 self.fail(format!("can't decompile {} at {at:#x}", op.name()));
                 self.push(Node::Comment(format!("{} not decompiled", op.name())));
                 self.complete();
+
                 return true;
             }
         }
+
         false
     }
 
-    fn statement(&mut self, word: &'static str)
-    {
+    fn statement(&mut self, word: &'static str) {
         self.push(Node::Word(word));
         self.complete();
     }
 
-    fn global_word(&self, op: Op) -> Node
-    {
+    fn global_word(&self, op: Op) -> Node {
         use Op::*;
-        match op
-        {
-            IwGetLevel | IwGetLevelGRef | IwEvalLevelFieldVariable | IwEvalLevelFieldVariableRef | IwSetLevelFieldVariable =>
-            {
+
+        match op {
+            IwGetLevel | IwGetLevelGRef | IwEvalLevelFieldVariable | IwEvalLevelFieldVariableRef | IwSetLevelFieldVariable => {
                 Node::Word("level")
             }
             IwGetGame | IwGetGameRef => Node::Word("game"),
@@ -1649,87 +1319,77 @@ impl<'a> Ctx<'a>
         }
     }
 
-    fn ns_shown(&self, ns: u64) -> u64
-    {
-        match ns
-        {
-            0 | 0x222276a9 | 0xc1243180 => 0,
-            n if n == self.f.ns => 0,
-            n => n,
+    fn func_ref(&self, op: &'static str, call: &Call) -> Node {
+        let own = [0x222276a9, 0xc1243180, self.f.ns].contains(&call.ns) || !call.prefix.is_empty();
+        let shown = call.qualified || call.path || !own;
+
+        Node::FuncRef {
+            op,
+            func: call.name,
+            ns: if shown { call.ns } else { 0 },
+            script: 0,
+            path: call.path,
+            prefix: call.prefix,
         }
     }
 
-    fn call_args(&mut self, operands: &mut Vec<Node>, params: Option<u8>) -> bool
-    {
-        match params
-        {
-            Some(n) =>
-            {
-                for _ in 0..n
-                {
-                    operands.push(self.pop());
-                }
-            }
-            None =>
-            {
-                while matches!(self.peek(), Some(n) if !matches!(n, Node::Empty(_)))
-                {
-                    operands.push(self.pop());
-                }
-            }
-        }
-        let pre = matches!(self.peek(), Some(Node::Empty(_)));
-        if pre
-        {
-            self.pop();
-        }
-        pre
+    fn call(&mut self, kind: CallKind, flags: u8, operands: Vec<Node>) {
+        self.push(Node::Call { kind, flags, operands });
+        self.field = None;
+        self.object = None;
     }
 
-    fn anim_tree_node(&mut self, tree: Text) -> Node
-    {
-        match &self.anim_tree
-        {
+    fn call_args(&mut self, operands: &mut Vec<Node>, params: Option<u8>) -> bool {
+        match params {
+            Some(n) => {
+                operands.extend((0..n).map(|_| self.pop()));
+            }
+            None => {
+                while matches!(self.peek(), Some(n) if !matches!(n, Node::Empty(_))) {
+                    operands.push(self.pop());
+                }
+            }
+        }
+
+        self.take_mark()
+    }
+
+    fn anim_tree_node(&mut self, tree: Text) -> Node {
+        match &self.anim_tree {
             Some(t) if *t != tree => Node::AnimTree(Some(tree)),
-            _ =>
-            {
+            _ => {
                 self.anim_tree = Some(tree);
+
                 Node::AnimTree(None)
             }
         }
     }
 
-    fn anim_node(&mut self, tree: Text, anim: Text) -> Node
-    {
-        match &self.anim_tree
-        {
+    fn anim_node(&mut self, tree: Text, anim: Text) -> Node {
+        match &self.anim_tree {
             Some(t) if *t != tree => Node::Anim { tree: Some(tree), anim },
-            _ =>
-            {
+            _ => {
                 self.anim_tree = Some(tree);
+
                 Node::Anim { tree: None, anim }
             }
         }
     }
 
-    fn jump(&mut self, op: Op, at: i32, target: i32, next: i32)
-    {
-        let (kind, cond) = match op
-        {
-            Op::JumpOnGreaterThan | Op::JumpOnLessThan =>
-            {
+    fn jump(&mut self, op: Op, at: i32, target: i32, next: i32) {
+        let (kind, cond) = match op {
+            Op::JumpOnGreaterThan | Op::JumpOnLessThan => {
                 let (b, a) = (self.pop(), self.pop());
-                let (kind, word) = match op
-                {
+                let (kind, word) = match op {
                     Op::JumpOnGreaterThan => (JumpKind::GreaterThan, ">"),
                     _ => (JumpKind::LessThan, "<"),
                 };
+
                 (
                     kind,
                     Some(Node::Binary {
                         op: word,
-                        a: Box::new(a),
-                        b: Box::new(b),
+                        sides: Rc::new([a, b]),
                         boolish: true,
                     }),
                 )
@@ -1740,63 +1400,74 @@ impl<'a> Ctx<'a>
             Op::DevblockBegin => (JumpKind::Dev, None),
             _ => (JumpKind::Goto, None),
         };
+
         self.push_location(target);
-        if target != next || kind == JumpKind::Dev || kind == JumpKind::Goto
-        {
+        if target != next || kind == JumpKind::Dev || kind == JumpKind::Goto {
             let mut inject = true;
-            if kind == JumpKind::Goto && target > at && !self.stack.is_empty()
-            {
+            if kind == JumpKind::Goto && target > at && !self.stack.is_empty() {
                 let fits = self
                     .stmts
                     .last()
                     .and_then(|s| s.node.jump())
                     .is_some_and(|j| j.kind.conditional() && j.target > j.at && j.target == next && j.cond.is_some());
-                if fits
-                {
+
+                if fits {
                     let top = self.pop();
-                    if !matches!(top, Node::Empty(_))
-                    {
+                    if !matches!(top, Node::Empty(_)) {
                         let last = self.stmts.pop().expect("a statement");
                         self.last_op = last.loc;
-                        if let Node::Jump(j) = last.node
-                        {
+
+                        if let Node::Jump(j) = last.node {
                             let reverse = j.kind != JumpKind::OnFalse;
-                            let cond = j.cond.map(|c| c.into_bool()).unwrap_or(Node::Word("<error cond>"));
+                            let cond = j.cond.map_or(Node::Word("<error cond>"), |c| Rc::unwrap_or_clone(c).into_bool());
                             self.push_location(target).late.push(Late::Ternary { cond, value: top, reverse });
                             inject = false;
                         }
                     }
                 }
             }
-            if inject
-            {
+
+            if inject {
                 self.push(Node::Jump(Jump {
                     kind,
-                    cond: cond.map(Box::new),
+                    cond: cond.map(Rc::new),
                     target,
                     at,
                     special: Special::None,
                 }));
+
                 self.complete();
             }
-        }
-        else
-        {
-            match cond
-            {
+        } else {
+            match cond {
                 None => self.push(Node::Empty("emptypos_jump")),
                 Some(c) => self.push(Node::If {
-                    cond: Box::new(c.into_bool()),
+                    cond: Rc::new(c.into_bool()),
                     then: Block::new(BlockKind::Padding),
                     otherwise: None,
                 }),
             }
+
             self.complete();
         }
-        let _ = next;
-        if kind == JumpKind::Dev
-        {
+
+        if kind == JumpKind::Dev {
             self.dev_blocks.push((at, target));
         }
+    }
+}
+
+fn call_flags(op: Op) -> u8 {
+    use Op::*;
+
+    match op {
+        ScriptThreadCall | ScriptThreadCallPointer | ClassFunctionThreadCall => THREAD,
+        ScriptMethodThreadCall | ScriptMethodThreadCallPointer => THREAD | SELF_CALL,
+        ScriptThreadCallEndOn | ScriptThreadCallPointerEndOn | ClassFunctionThreadCallEndOn => CHILDTHREAD,
+        ScriptMethodThreadCallEndOn | ScriptMethodThreadCallPointerEndOn => CHILDTHREAD | SELF_CALL,
+        ScriptMethodCall | CallBuiltinMethod | ScriptMethodCallPointer => SELF_CALL,
+        IwBuiltinFunctionCallPointer => BUILTIN,
+        IwBuiltinMethodCallPointer => SELF_CALL | BUILTIN,
+        _ => 0,
     }
 }

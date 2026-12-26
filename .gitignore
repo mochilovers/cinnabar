@@ -1,1 +1,3 @@
 /target
+__pycache__/
+/capi/examples/together/Cargo.lock

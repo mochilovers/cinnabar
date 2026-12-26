@@ -1,5 +1,104 @@
 # Changelog
 
+## Unreleased
+
+- Adds a C and C++ library, static or dll, 64 & 32-bit, for cmake & premake
+- Adds `Context`, which takes functions, methods and tokens of your own and uses them in the compile, the decompile, the listing & the workspace
+- Gives any name's id and any id's name for every game, and takes names for the hashed ones, which a decompile then shows
+- Adds the names of mwiii's & black ops 6 and 7's builtins to the workspace
+- Adds `mwiii_sp`, mwiii's campaign, which has a vm of its own
+- Adds `case #text"...":`, a text by itself or by its hash, which compiles to a switch like the game's own, for mwiii & black ops 6 and 7
+- Decompiles an mwiii script with its path as `#file`, so it keeps it under any name
+- Names an mwiii script by its file's path from `--root` where there is no `--name`
+- Lets a rust crate of your own hold the C library, to link it with other rust code into one program
+- Takes compiled bytes or a list of names as an include
+- Gives each instruction with its offset, operands, line & column
+- Takes `-D` for the iw games too, and defines a game's name in its scripts, like gsc-tool
+- Adds 570 functions & 1,214 methods for vanguard
+- Adds black ops 7 to the workspace
+- Shows script paths by name in calls decompiled from mwiii, where the path was given
+- Adds `--help` for the command line and each command, `--version`, and `--game=bo6` & `-gbo6`
+- Reads iw9's `_func_` and `_meth_` with sixteen hex digits as the hash itself
+- Refuses a vanguard script that names a function of its own like one of those 1,784, like gsc-tool
+- Reads a `.csc` as a client script on the command line, so its includes and calls end in `.csc`
+- Moves mw2019 to game version 1.69, where 230 functions & 154 methods have other ids, with 5,131 more names
+- Adds `iw8_120`, mw2019 at game version 1.20.4, whose scripts 0.4.6 made as `iw8`
+- Rewords error messages, workspace problems and what the command line prints. A bad command line still exits with code 2
+- Unpacks a zlib fastfile in under two thirds of the time
+- Compiles and decompiles on windows without starting a thread, which took 16 ms for each script inside mwiii
+- Decompiles in a third less time, lists in just over half the time and compiles in a fifth less
+- Finds a script's problems in a workspace of 500 in a fourteenth of the time, and gains more in a larger one
+- Needs rust 1.101 or later to build
+- Keeps paths of the build machine out of the exe and the C library
+- Defines `IW5`, `S1` and the like in an iw script of that game, so they can't be used as names
+- Fixes a `thread` breaking at its first `wait` in the game, for mwiii
+- Fixes calls by path not finding an mwiii script in the game unless it has a `#file`
+- Fixes `#"name"` compiling to another hash than the game's for half of all names, for mwiii
+- Fixes the editor's `cinnabar.entityThread`, which told to write `self thread f()` another way for mwiii: it runs now, so the problem is gone
+- Fixes a text `case` of the game's own scripts decompiling to a hash that never matches, for mwiii & black ops 6 and 7
+- Fixes a lone `case 0:` decompiling to `default:` for mwiii & black ops 7
+- Fixes decompiled scripts not compiling with `--prod` because of a developer block inside another, a label behind one, or a variable only one sets, for mwiii & black ops 6 and 7
+- Fixes a `switch` in an `if` at the end of a loop failing to decompile, for mwiii & the black ops games
+- Fixes the string `"0"` of an mwiii script turning into the file's checksum
+- Fixes `ent.script_noteworthy`, `ent.script_delay` and every other name that starts like a hash compiling to another field for mwiii & black ops 6 and 7
+- Fixes most of mw2019's own scripts not decompiling, because call offsets & the highest id were from an earlier build
+- Fixes 82 of mw2019's methods having another method's id or none, `getclientomnvar` among them, so scripts called the wrong one
+- Fixes 86 of mw2019's scripts losing the name of an animation tree when compiled again
+- Fixes iw9's hashed dvar, stat and enum names turning into plain text when a decompiled script is compiled again
+- Fixes locals getting mixed up after a `break` inside an `if`, or after a switch whose last case has no `break`, for all the iw games
+- Fixes a decompiled script reading the wrong local after a `waittill`, a new array or a `switch`, for all the iw games
+- Fixes a `switch` on both strings and integers being refused for iw8 & vanguard, in a compile and a decompile, and a string `case` whose id is 0 turning into a second `default:`
+- Fixes `bbprint` not being callable for vanguard, and `%name@2` being refused for the iw games
+- Fixes `( a - b )[2]`, `( [ a, b ] )[1]`, `( [ a, b ] ) thread f();` and `[ [ a ], [ b, b ] ]` being refused for iw8, iw9 & vanguard, whose own scripts have them
+- Fixes `a[( [[ f ]]() )]` decompiling to source that doesn't compile, for iw5 to h2
+- Fixes 13 scripts of mw2019, mwii & vanguard not decompiling, or not compiling again, because of a `break`, a `continue` or an `else {}`
+- Fixes `for (;; waitframe())` and a `break` after a `return` being refused for iw8, iw9 & vanguard
+- Fixes a new array two deep, `a["x"]["y"] = 1;`, being refused for iw8, iw9 & vanguard
+- Fixes a negative `case` never matching in the game, for iw6, iw7, `iw8_120`, s1, s2, s4, h1 & h2
+- Fixes every `switch` compiled for iw9 jumping to the wrong place in the game
+- Fixes four of vanguard's own scripts not decompiling, because the highest id was one short
+- Fixes a script's own function named like a builtin decompiling to source that doesn't compile, so all 3,100 of mw2019's own scripts compile again
+- Fixes scripts with an encrypted script path decompiling to source that doesn't compile, for iw8 & vanguard
+- Fixes the workspace offering other builtins from one run to the next where many fit what is typed
+- Fixes `one( [[ f ]]( 1, 2, 3 ) )` being reported as three arguments for `one`
+- Fixes `carve::hash_in` giving mwiii's script hash for black ops 6 & 7, and another hash than the compiler's for a name with a capital letter outside ascii
+- Fixes `cinnabar zone` finding no scripts in ghosts' fastfiles
+- Fixes an oodle block over 256 kb being refused where it starts again partway
+- Fixes a decompile on a thread with a small stack crashing the program
+- Fixes a cut off switch table in 32-bit builds
+- Fixes `#error` and the like being read in a part an `#if` leaves out
+- Fixes `#elif` and `#else` being read after a branch that was taken
+- Fixes `#inline` inside an open `#if`, for the iw games
+- Fixes a client script's calls into other scripts decompiling to source that doesn't compile, for iw8 & vanguard
+- Fixes a pointer to a method that shares its name with a function decompiling to the function
+- Fixes a macro's `#x` turning `a[1]` into the text `a{1}`, for the iw games, and dropping a string's quotes, for iw5 to h2
+- Adds the opcodes black ops 7's own scripts use and acts has no name for, so `^=`, `t"x"`, `getthread()`, `devop(n)` & `world.x` compile for it
+- Adds vectors of two and four floats, `( a, b )` & `( a, b, c, d )`, for black ops 6 & 7
+- Adds `waittillmatch` for mwiii & black ops 7, and `profilestart` & `profilestop` for black ops 6 & 7, which compiled to a call the game doesn't have
+- Adds `builtin::f()`, `self builtin::f()` & `&builtin::f` for mwiii & black ops 6 and 7, which name the game's own function past a script's of that name
+- Marks a call with `flat_args(...)` for black ops 7, as the game's own scripts have it
+- Fixes most of black ops 7's own scripts not decompiling. All 4,680 of them do now, where 1,712 did
+- Fixes over half of the scripts of black ops 4 & cold war not decompiling. All 5,462 do now, where 2,030 did
+- Fixes most calls in a decompile of black ops 3, 4 & cold war losing their arguments, `isplayer()` for `isplayer( attacker )`
+- Fixes the code after a `switch` being left out of a decompile where every case returns, for mwiii & black ops
+- Fixes a loop decompiling to a `for` that always steps or always starts anew, where the script does so inside an `if`, in 226 of mwiii's, black ops 4 and 7's & cold war's own scripts
+- Decompiles `while ( !x )` and `for ( ; !x; )` to a loop and no longer to a label and a `goto`, for mwiii & black ops. 2,419 of the games' own scripts had one, and 5 still do
+- Fixes an array's key being left out where the script gives it out of order, `[ 5:a, b ]` for `[ 5:a, 1:b ]`, for mwiii & black ops
+- Fixes a `foreach` with nothing in it decompiling to a loop over `getarraykeys`, for black ops 7
+- Fixes a `switch` with a `continue` or with no case, and a `while ( true )` that ends in a `return`, decompiling to something else in a script acts or cinnabar compiled, for mwiii & black ops 6 and 7
+- Fixes `devop( n )` decompiling without its number, for mwiii & black ops
+- Fixes `&scripts\x::f` being refused for mwiii, which 229 of its own scripts didn't compile again for
+- Fixes most calls into another script decompiling to `namespace_<hash>\::f()` where its path is known, for mwiii
+- Fixes 135 of mwiii's own scripts & 228 of black ops 7's decompiling to source that doesn't compile. All 3,083 & 4,680 compile again now
+- Fixes a pointer to one of the game's functions turning into a pointer to a function the script doesn't have, for mwiii & black ops 6 and 7
+- Fixes the encrypted strings of mwiii & black ops 7 losing bytes in a decompile. They are written as `_encstr_` and their bytes in hex, which compile back
+- Fixes a letter outside ascii turning into other bytes in the files `cinnabar decompile` writes, for every game
+- Fixes `( self f() )[ 0 ]` decompiling without its parentheses, for mwiii & black ops
+- Fixes `( 0, 0, hieght )` compiling without a word where nothing sets `hieght`, to code that breaks in the game, for mwiii & black ops 6 and 7
+- Fixes a panic on a damaged `[ a, b ] = f();` in a mwiii or black ops script
+- Fixes a deeply nested array in a mwiii or black ops script never finishing
+- Fixes a latin-1 letter counting as two columns before a mistake or in a devmap, for the iw games
+
 ## 0.4.6
 
 - First open release

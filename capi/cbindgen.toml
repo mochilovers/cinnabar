@@ -1,0 +1,44 @@
+language = "C"
+pragma_once = true
+header = "/* cinnabar as a c library: docs/c.md, gpl-3.0 */"
+autogen_warning = "/* written by cbindgen from capi/src, not by hand: docs/c.md#the-header */"
+cpp_compat = true
+usize_is_size_t = true
+style = "both"
+braces = "NextLine"
+tab_width = 4
+line_length = 140
+documentation = false
+sys_includes = ["stdbool.h", "stddef.h", "stdint.h"]
+no_includes = true
+after_includes = """
+
+#ifndef CINNABAR_API
+#define CINNABAR_API
+#endif
+
+#define CINNABAR_NUL ((size_t)-1)"""
+
+[fn]
+prefix = "CINNABAR_API"
+args = "Auto"
+
+[export.rename]
+"Game" = "cinnabar_game"
+"Kind" = "cinnabar_kind"
+"Status" = "cinnabar_status"
+"View" = "cinnabar_view"
+"Buffer" = "cinnabar_buffer"
+"Fault" = "cinnabar_fault"
+"Context" = "cinnabar_context"
+"NameFn" = "cinnabar_name_fn"
+"Script" = "cinnabar_script"
+"Included" = "cinnabar_included"
+"IncludeFn" = "cinnabar_include_fn"
+"Define" = "cinnabar_define"
+"Options" = "cinnabar_options"
+"Assembly" = "cinnabar_assembly"
+"Routine" = "cinnabar_routine"
+"Instruction" = "cinnabar_instruction"
+"Zone" = "cinnabar_zone"
+"Entry" = "cinnabar_entry"

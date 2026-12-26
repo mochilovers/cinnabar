@@ -24,9 +24,9 @@ of the fastfile code in acts' `src/core/acts/tools/fastfile/`, using its decompr
 | `IWff?100`, 0x1d9 | black ops, ps4 remaster | read |
 | `TAff0000` kinds 5 to 7, `IWffd100` 0x06, 0x12 | patches (`.fd`, `.fp`, `.fc`) | recognized but not applied |
 
-Blocks can be stored, zlib or deflate (`src/zone/inflate.rs`, written from rfc 1950 and 1951, adler-32 checked), lz4
-(`src/zone/lz4.rs`), or oodle kraken, mermaid, selkie and leviathan. Oodle is decoded by `hellea/`, a decoder in this
-repo and cinnabar's only dependency. zstd and the other oodle codecs are reported as unsupported.
+Blocks can be stored, zlib or deflate (`src/zlib.rs`, by the `miniz_oxide` crate, a zlib stream's adler-32 checked), lz4
+(`src/zone/lz4.rs`, by `lz4_flex`), or oodle kraken, mermaid, selkie and leviathan. Oodle is decoded by `hellea/`, a
+decoder in this repo with a file for each codec. zstd and the other oodle codecs are reported as unsupported.
 
 `zone::scripts` runs acts' record searches in the same order (black ops 3's trees and debug trees, black ops 4's and
 cold war's objects by the tree before them, mwiii's and black ops 6's objects by their entry, the iw games' two-part

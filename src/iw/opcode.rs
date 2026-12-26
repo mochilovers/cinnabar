@@ -1,6 +1,6 @@
 macro_rules! ops {
     ($($name:ident $(= $text:literal)?),* $(,)?) => {
-        #[allow(non_camel_case_types, clippy::upper_case_acronyms)]
+        #[expect(non_camel_case_types, clippy::upper_case_acronyms)]
         #[repr(u8)]
         #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
         pub enum Op {
@@ -234,22 +234,18 @@ ops! {
 }
 
 #[cfg(test)]
-impl Op
-{
-    pub fn by_name(name: &str) -> Option<Op>
-    {
+impl Op {
+    pub fn by_name(name: &str) -> Option<Op> {
         ALL.iter().copied().find(|op| op.name() == name)
     }
 }
 
 #[cfg(test)]
-mod tests
-{
+mod tests {
     use super::*;
 
     #[test]
-    fn names_are_gsc_tools()
-    {
+    fn names_are_gsc_tools() {
         assert_eq!(ALL.len(), 204);
         assert_eq!(Op::modulo.name(), "OP_mod");
         assert_eq!(Op::by_name("OP_GetVector"), Some(Op::GetVector));

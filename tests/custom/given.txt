@@ -1,0 +1,12 @@
+func mymod_print 32000
+func mymod_tell 32001
+func mymod_set =setdvar
+meth mymod_heal 64768
+meth mymod_hurt 64769
+meth mymod_move =setorigin
+define MYMOD
+define LIMIT=3
+define WORD(x)=#x
+define NAME="my mod"
+define EMPTY=
+define ONE(x)

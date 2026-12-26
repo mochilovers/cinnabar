@@ -1,3 +1,6 @@
+use std::collections::HashMap;
+use std::sync::LazyLock;
+
 macro_rules! ops {
     ($($op:ident = $name:literal,)*) => {
         #[repr(u16)]
@@ -229,6 +232,7 @@ ops! {
     T10LowerThanOrSuperEqualTo = "T10_LowerThanOrSuperEqualTo",
     T10Try = "T10_Try",
     T10TryEnd = "T10_TryEnd",
+    T10Vector2 = "T10_Vector2",
     T10Vector4 = "T10_Vector4",
     T7ProfileStart = "T7_ProfileStart",
     T8cGetLazyFunction = "T8C_GetLazyFunction",
@@ -269,51 +273,40 @@ ops! {
     WatchBreakpoint = "WatchBreakpoint",
 }
 
-impl Op
-{
-    pub fn by_name(name: &str) -> Option<Op>
-    {
-        static NAMES: std::sync::OnceLock<std::collections::HashMap<&'static str, Op>> = std::sync::OnceLock::new();
-        NAMES
-            .get_or_init(|| Op::ALL.iter().map(|op| (op.name(), *op)).collect())
-            .get(name)
-            .copied()
+impl Op {
+    pub fn by_name(name: &str) -> Option<Op> {
+        static NAMES: LazyLock<HashMap<&str, Op>> = LazyLock::new(|| Op::ALL.iter().map(|op| (op.name(), *op)).collect());
+
+        NAMES.get(name).copied()
     }
 }
 
-pub struct Map
-{
-    by_value: std::collections::HashMap<u16, Op>,
+pub struct Map {
+    by_value: HashMap<u16, Op>,
 }
 
-impl Map
-{
-    pub fn parse(text: &str) -> Map
-    {
-        let mut by_value = std::collections::HashMap::new();
-        for line in text.lines().filter(|l| !l.is_empty() && !l.starts_with('#'))
-        {
+impl Map {
+    pub fn parse(text: &str) -> Map {
+        let mut by_value = HashMap::new();
+        for line in text.lines().filter(|l| !l.is_empty() && !l.starts_with('#')) {
             let mut words = line.split_ascii_whitespace();
             let Some(op) = words.next().and_then(Op::by_name) else { continue };
-            for value in words
-            {
-                if let Ok(v) = u16::from_str_radix(value.trim_start_matches("0x"), 16)
-                {
+            for value in words {
+                if let Ok(v) = u16::from_str_radix(value.trim_start_matches("0x"), 16) {
                     by_value.insert(v, op);
                 }
             }
         }
+
         Map { by_value }
     }
 
-    pub fn op(&self, value: u16) -> Option<Op>
-    {
+    pub fn op(&self, value: u16) -> Option<Op> {
         self.by_value.get(&value).copied()
     }
 
     #[cfg(test)]
-    pub fn value(&self, op: Op) -> Option<u16>
-    {
+    pub fn value(&self, op: Op) -> Option<u16> {
         self.by_value.iter().filter(|(_, o)| **o == op).map(|(v, _)| *v).min()
     }
 }

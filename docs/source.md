@@ -4,14 +4,16 @@
 
 - [How it is built](#how-it-is-built)
 - [Where the tables came from](#where-the-tables-came-from)
+- [Builtins](#builtins)
 - [What is not ported](#what-is-not-ported)
 - [Upstream names](#upstream-names)
 - [Licenses](#licenses)
 
 ## How it is built
 
-iw8, iw9 and s4 are ported from gsc-tool's `old_code` branch. Older games are ported from its `main` branch, and their
-rules are turned on in the same files by a game's `measured` prop ([iw](iw.md#older-games)).
+iw8, iw9 and s4 are ported from gsc-tool's `old_code` branch (now its tag `archive/old_code`). Older games are ported
+from its `main` branch, and their rules are turned on in the same files by a game's `measured` prop
+([iw](iw.md#older-games)).
 
 | part | file | from gsc-tool |
 | --- | --- | --- |
@@ -20,6 +22,8 @@ rules are turned on in the same files by a game's `measured` prop ([iw](iw.md#ol
 | parser | `src/front/parser.rs` | `gen/gsc/parser.ypp`, read by hand |
 | tree | `src/front/ast.rs` | `common/ast.hpp` |
 | compiler | `src/iw/compiler.rs`, `src/iw/scope.rs` | `compiler.cpp`, `common/scope.cpp` |
+| a function's instructions | `src/iw/function.rs` | `common/assembly.hpp` |
+| a switch's cases in order | `src/iw/stable_sort.rs` | none; libstdc++'s `std::stable_sort`: `main` compares only integer cases, so its steps decide where the others land |
 | assembler | `src/iw/assembler.rs` | `assembler.cpp` |
 | disassembler, listing | `src/iw/disassembler.rs` | `disassembler.cpp`, `source.cpp` |
 | decompiler | `src/iw/decompiler.rs` | `decompiler.cpp` |
@@ -32,25 +36,29 @@ mwiii is ported from acts. Paths below are under `src/core/acts/tools/gsc/` unle
 
 | part | file | from acts |
 | --- | --- | --- |
-| preprocessor, lexer | `src/jup/lexer.rs` | `src/core/shared/core/preprocessor.cpp`, `grammar/gsc.g4` |
+| preprocessor, lexer | `src/jup/preprocessor.rs`, `src/jup/lexer.rs` | `src/core/shared/core/preprocessor.cpp`, `grammar/gsc.g4` |
 | parser, tree | `src/jup/parser.rs`, `src/jup/ast.rs` | `grammar/gsc.g4`, read by hand |
 | compiler | `src/jup/compiler.rs` | `compiler/gsc_compiler_parser.cpp`, `gsc_compiler_asm.hpp`, `gsc_compiler_function_object.cpp` |
 | object writer | `src/jup/object.rs` | `compiler/gsc_compiler_script_object.cpp`, `vm/gsc_vm_jup.hpp`, `data/gsc_data_jup.hpp` |
 | table order | `src/jup/order.rs` | msvc's `xhash`, which acts.exe is built with |
-| hashes | `src/jup/hash.rs` | `src/core/shared/utils/hash_mini.hpp`, `gsc_opcodes.cpp` (`VmInfo::HashField`) |
-| opcodes | `src/jup/opcode.rs` | `opcodes/gsc_opcodes_jup_8b.hpp`, `opcodes/gsc_opcodes_t10_14.hpp`, `opcodes/gsc_opcodes_sat_1a.hpp` |
+| hashes | `src/jup/hash.rs` | `src/core/shared/utils/hash_mini.hpp`, `gsc_opcodes.cpp` (`VmInfo::HashField`); crc-32 is the `crc32fast` crate |
+| opcodes | `src/jup/opcode.rs` | `opcodes/gsc_opcodes_jup_8b.hpp`, `opcodes/gsc_opcodes_jup_8a.hpp`, `opcodes/gsc_opcodes_t10_14.hpp`, `opcodes/gsc_opcodes_sat_1a.hpp` |
 | each vm's choices | `src/jup/vm.rs` | `vm/gsc_vm_jup.hpp`, `vm/gsc_vm_t10.hpp`, `vm/gsc_vm_sat.hpp`, `data/gsc_data_t10.hpp`, `RegisterVM` in each map |
 | listing | `src/jup/disassembler.rs` | none; it reads back what the writer writes |
 | decompiler | `src/acts/asm.rs`, `src/acts/blocks.rs`, `src/acts/node.rs`, `src/acts/write.rs` | `decompiler/gsc_decompiler_asm.cpp`, `gsc_decompiler_opcodes.cpp`, `gsc_decompiler_asm_nodes.hpp`, `gsc_decompiler.cpp` |
 | decompiler's input | `src/acts/ir.rs`, `src/acts/opcode.rs` | `gsc_opcodes.hpp` (`OPCode`), `decompiler/gsc_decompiler_object.cpp` |
-| mwiii decompiled | `src/jup/decompile.rs` | none: the `.gscc` read into the decompiler's input, the order search |
+| mwiii decompiled | `src/jup/decompile.rs` | none: the `.gscc` read into the decompiler's input |
+| the order its functions were written in | `src/jup/search.rs` | none: searched for ([decompiler](decompiler.md#modern-warfare-iii)) |
 | black ops objects | `src/objects/mod.rs`, `src/objects/code.rs` | `vm/gsc_vm_t7.hpp`, `gsc_vm_t8.hpp`, `gsc_vm_t9.hpp`, `data/gsc_data_t7.hpp`, `gsc_data_t8.hpp`, `gsc_data_t9.hpp`, `decompiler/gsc_decompiler_opcodes.cpp` (operands) |
 | debug files | `src/objects/gdb.rs` | `gsc_gdb.hpp`, `vm/gdb_t78.hpp` |
 | compiled lua | `src/luac/mod.rs`, `src/luac/hks.rs`, `src/luac/jit.rs` | `tools/lua/lua.cpp`, `lua_opcodes.cpp`, `lua_opcodes_load.cpp`, `lua_jit.cpp`, `fastfile/handlers/handler_lua_xhash.cpp`; hksc (mit) `ldump.c`, `lundump.c`, `lopcodes.def`; luajit (mit) `lj_bcread.c`, `lj_bcwrite.c`, `lj_bc.h`, `jit/bc.lua` |
 | fastfiles: heads, blocks, zones | `src/zone/mod.rs`, `src/zone/treyarch.rs`, `src/zone/iw.rs`, `src/zone/ghosts.rs` (ghosts', cinnabar's own) | `tools/fastfile/decompressors/decompressor_{t6,t78,t9,iw}.cpp`, `fastfile_data_tre.hpp`, `fastfile_data_iw.cpp`, `fastfile_flexible.cpp`, `fastfile_handlers.hpp` |
 | scripts by their records | `src/zone/records.rs` | `tools/fastfile/handlers/handler_gsc.cpp`, `bo1_remaster_scripts.cpp` |
-| deflate, zlib, lz4 | `src/zone/inflate.rs`, `src/zone/lz4.rs` | none; rfc 1950, 1951 and lz4's block format, by hand |
-| compiled scripts found in other bytes | `src/carve.rs` | none; cinnabar's own: a script told by its first bytes (`what`), every one in a buffer cut out by its own header (`scan`), a `.gscbin`'s parts, a name hashed as mwiii hashes its kind |
+| deflate, zlib, lz4 | `src/zlib.rs`, `src/zone/lz4.rs` | none; the crates `miniz_oxide` and `lz4_flex`, with cinnabar's words for what they refuse |
+| compiled scripts found in other bytes | `src/carve.rs` | none; cinnabar's own: a script told by its first bytes (`what`), every one in a buffer cut out by its own header (`scan`) |
+| a `.gscbin` | `src/gscbin.rs` | none; gsc-tool's layout, written, and read back even when its line ends or its name were changed |
+| numbers in a script's text | `src/number.rs` | none; each reader (`stoul`, `strtoll`, `atoll`, ..) as the c or c++ function of its name reads, their rules differ |
+| names and their ids | `src/names.rs` | none; the names a program adds or learns, and a name hashed as each game hashes its kind |
 
 The front end (`src/front/`) doesn't deal with bytes. A game only tells it the build type and which keywords exist. Each
 family of games is a `Backend` (`src/lib.rs`) with `build` (source to `Compiled`), `listing` and `files`. The iw games
@@ -64,24 +72,43 @@ and a `Game` for it.
 ```text
 python3 tools/tables.py <gsc-tool checkout> <nengine checkout>
 python3 tools/tables.py --old <gsc-tool main checkout>
+python3 tools/tables.py --names <gsc-tool main checkout>
 ```
 
 | file | source |
 | --- | --- |
 | `data/{iw8,iw9,s4}_code.txt` | gsc-tool `src/gsc/engine/<game>_code.cpp` |
-| `data/iw8_{func,meth,token}.txt` | gsc-tool `src/gsc/engine/iw8_{func,meth,token}.cpp` |
+| `data/iw8_{func,meth,token}.txt` | gsc-tool's `main` branch at `bc3a9b8`, `src/gsc/engine/iw8_{func,meth,token}.cpp`, each name with one id and 82 methods with their right one (`--names`) |
+| `data/iw8_120_{func,meth}.txt` | gsc-tool `src/gsc/engine/iw8_{func,meth}.cpp`, up to the last id game version 1.20.4 has |
+| `data/iw8_120_token.txt` | the names iw8_120 has at another id than iw8, from `main`'s `iw8_token.cpp` (`--names`). The rest are iw8's own up to `0xe2c0`, and so are the opcodes |
 | `data/iw9_{func,meth}.txt` | gsc-tool `src/gsc/engine/iw9_{func,meth}.cpp` |
-| `data/s4_{func,meth,token}.txt` | gsc-tool's four s4 functions, then nengine's `src/game/scripting/tokens/s4_*.cpp` |
+| `data/s4_{func,meth,token}.txt` | gsc-tool's four s4 functions, then nengine's `src/game/scripting/tokens/s4_*.cpp`, then the functions and methods of gsc-tool's `main` neither has (`--names`) |
 | `data/{iw5,iw6,iw7,s1,s2,h1,h2}_{code,func,meth,token}.txt` | gsc-tool's `main` branch, `src/gsc/engine/<game>[_pc]_{code,func,meth,token}.cpp` (`tools/tables.py --old`) |
+| `data/{jup,t10_bo6,t11_bo7}_{func,meth}.txt` | acts, HashIndex by ate47 and the games' scripts ([builtins](#builtins)) |
 | `data/{iw4,iw5}_docs.txt` | GSCLSP `GSCLSP.Core/data/<game>_builtins.json`, with arguments, descriptions, counts and call frequency (`tools/docs.py`) |
 
-`build.rs` reads the tables at build time and only keeps what the compiler needs. iw9 hashes every name when compiling,
-so its hash and path tables (only used for names when decompiling) are left out, and its listings show script names as
-`_id_` hex.
+`build.rs` reads the tables at build time and lays each out by the hashes of `src/iw/hash.rs`, which the lookups in
+`src/iw/tables.rs` also use. iw9 hashes every name when compiling, so gsc-tool's hash and path lists for it, which only
+name what is read back, are left out, and a decompile shows those names as `_id_` hex.
 
-`tools/jup_tables.py` writes mwiii's opcode map, `data/jup_code.txt`, from acts'
-`gsc_opcodes_jup_8b.hpp`. mwiii hashes every name, builtins too, so it needs no builtin
-or token table.
+`main` gives 33 iw8 names two ids. The game's own scripts use both ids of 17 of them, often in one script, so one of
+the two is another name that isn't known. Those keep the first id. The other 16 have the second, `LATER` in
+`tools/tables.py`, because no script of the game uses their first. iw8_120 has the first id of all 33, as the second is
+past its last.
+
+`main` also has the wrong name at 82 iw8 method ids, `0x8737` to `0x8788`. Game version 1.69 has every method from
+`old_code`'s `0x870a` on two ids higher. `main` goes from two to three partway, so it leaves `0x8737` and `0x8738`
+nameless and has no `getplayergpadenabled` and no `setautoboxcalculationusingdobj`. The game's own scripts call these
+ids as methods two higher than in `old_code`: `0x8745` always with an omnvar's name, so it is `getclientomnvar`, and
+`0x8740` after `0x873d`, `stopcinematicforplayer` after `playcinematicforplayer`. `settled` in `tools/tables.py` puts
+them right, and leaves a table that has the two names as it is.
+
+gsc-tool `main` has 408 more s4 tokens. They are left out. A token cinnabar doesn't have is written as a string, which
+the game reads as well, and adding one changes the bytes of scripts that compile today.
+
+`tools/jup_tables.py` writes mwiii's opcode maps, `data/jup_code.txt` from acts' `gsc_opcodes_jup_8b.hpp` and
+`data/jup_sp_code.txt`, its campaign's, from `gsc_opcodes_jup_8a.hpp`. mwiii hashes every name, builtins too, so a
+compile needs no token table, and its [builtins](#builtins) only for `&f`.
 
 ```text
 python3 tools/jup_tables.py <atian-cod-tools checkout>
@@ -102,6 +129,37 @@ acts' `opcodes/gsc_opcodes_<vm>.hpp`, the pc map of each but 0x31's, which acts 
 python3 tools/acts_tables.py <atian-cod-tools checkout>
 ```
 
+Opcodes acts has no name for, or doesn't list, are in `EXTRA` of the first two tools, for mwiii and black ops 6 and 7.
+[How they were found](mwiii.md#black-ops-7) is with the games.
+
+The three read acts' opcode files and write their tables through `tools/acts_opcodes.py`.
+
+## Builtins
+
+mwiii and black ops 6 and 7 keep a name as its hash, builtins too. Their builtins are in `data/<game>_{func,meth}.txt`,
+the name and its hash a line, with `function_<hash>` where the name isn't known. The compiler reads from them whether
+the `f` in `&f` is a function or a method, and the [workspace](sense.md#engine-names) which calls there are.
+
+```text
+python3 tools/names.py <HashIndex checkout> <atian-cod-tools checkout> <jup|bo6|bo7|any game>=<folder of scripts>...
+```
+
+It wants a folder for each of the three games, and takes more than one for a game and folders of any other. A name is
+looked for by its hash among those of [HashIndex](https://github.com/ate47/HashIndex) by ate47 (`hashes/scr` and
+`hashes/global`, last at `d62989c`), the tables here, and every string and name the scripts of all the folders have in
+them. The last run had multiplayer and the campaign of mwiii and mwii, black ops 6 and 7, mw2019 and vanguard
+(2026-12-26), and gsc-tool's list of iw9's names too, which cinnabar no longer has.
+
+| game | builtins from | functions, named | methods, named |
+| --- | --- | --- | --- |
+| mwiii | acts' `config/funcs_mwiii.csv`, and what the game's scripts import as builtins | 1,833, 1,452 | 2,569, 2,112 |
+| black ops 6 | what scripts of [bo6-source](https://github.com/ate47/bo6-source) call and none defines, compiled by cinnabar | 876, 778 | 1,199, 1,044 |
+| black ops 7 | what scripts of [bo7-source](https://github.com/ate47/bo7-source) import as builtins | 1,876, 1,225 | 2,273, 1,617 |
+
+acts' list has the functions first and the methods after them, with no mark between. The tool puts it where the scripts'
+own calls fit best: two of them say otherwise. The lists of black ops 6 and 7 have only what the scripts read call, not
+all the engine has.
+
 ## What is not ported
 
 - listings turned back into bytes (gsc-tool's `asm` mode)
@@ -110,11 +168,10 @@ python3 tools/acts_tables.py <atian-cod-tools checkout>
 - big endian console targets; every game here is pc and little endian
 - a lua decompiler (acts has none), luajit 2.0's bytecode; zstd, oodle's other codecs and fastfile patches (acts'
   bdiff); a fastfile's assets past its scripts
-- from acts: its other vms (mwiii's 8a map, `mwiiia`, black ops 2, the t10 family but black ops 6's 14, the sat
-  family but black ops 7's 1a, mw4's iw10 1b), its new ast compiler (`--ast`), the string decryption of black ops 4 and cold war (`decryptutils`), acts' own debug data
-  (`GSC_ACTS_DEBUG`), client scripts (`.csc`), several inputs in one `.gscc`, `--detour`, the
-  debug file of `-d`, `--crc`, `--obfuscate`, `--define-as-constxpr` and
-  `--mod-tool`, which `gscc -g mwiii --name` doesn't use
+- from acts: its other vms (black ops 2, the t10 family but black ops 6's 14, the sat family but black ops 7's 1a, mw4's
+  iw10 1b), its new ast compiler (`--ast`), the string decryption of black ops 4 and cold war (`decryptutils`), acts' own
+  debug data (`GSC_ACTS_DEBUG`), client scripts (`.csc`), several inputs in one `.gscc`, `--detour`, the debug file of
+  `-d`, `--crc`, `--obfuscate`, `--define-as-constxpr` and `--mod-tool`, which `gscc -g mwiii --name` doesn't use
 
 ## Upstream names
 
@@ -127,7 +184,11 @@ below was ported from.
 | --- | --- | --- |
 | [gsc-tool](https://github.com/xensik/gsc-tool) by xensik | gpl-3.0 | `LICENSE` |
 | [atian-cod-tools](https://github.com/ate47/atian-cod-tools) (acts) by ate47 | gpl-3.0 or mit, taken here under gpl-3.0 | `licenses/acts`, `licenses/acts-mit` |
+| [HashIndex](https://github.com/ate47/HashIndex) by ate47 | mit | `licenses/hashindex` |
 | [GSCLSP](https://github.com/Lierrmm/GSCLSP) by Lierrmm and mjkzy | mit | `licenses/gsclsp` |
 | [nengine](https://github.com/mochilovers/nengine) | mit | `licenses/nengine` |
 | [hksc](https://github.com/ate47/hksc) | mit | `licenses/hksc` |
 | [luajit](https://github.com/LuaJIT/LuaJIT) by Mike Pall | mit | `licenses/luajit` |
+
+The crates cinnabar is built with (`Cargo.toml`) are fetched by cargo and not kept here. Each may be had under mit:
+`cargo tree -f "{p} {l}"` lists them.

@@ -1,28 +1,30 @@
+use std::borrow::Cow;
+
+use crate::FxMap;
+
 use super::ast::*;
-use super::lexer::{Said, T, Token, said};
+use super::lexer::{Said, T, Token};
 
 const DEPTH: usize = 1200;
 const HEIGHT: u32 = 4096;
 
-struct Miss
-{
+struct Miss {
     at: usize,
     said: Said,
 }
 
 type P<T> = Result<T, Miss>;
 
-pub struct Parser<'a>
-{
-    toks: &'a [Token],
+pub struct Parser<'a> {
+    toks: &'a [Token<'a>],
     at: usize,
     depth: usize,
     tall: std::cell::Cell<Option<usize>>,
+    calls: FxMap<usize, bool>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum Shape
-{
+enum Shape {
     Call,
     CallExp,
     Const,
@@ -31,14 +33,22 @@ enum Shape
     LValue,
 }
 
-fn is_number(kind: T) -> bool
-{
+impl Shape {
+    fn called(self) -> Shape {
+        match self {
+            Shape::LValue => Shape::CallExp,
+            _ => Shape::Call,
+        }
+    }
+}
+
+fn is_number(kind: T) -> bool {
     matches!(kind, T::Int10 | T::Int16 | T::Int8 | T::Int2 | T::Ident)
 }
 
-fn is_assign(kind: T) -> bool
-{
+fn is_assign(kind: T) -> bool {
     use T::*;
+
     matches!(
         kind,
         Assign
@@ -56,16 +66,14 @@ fn is_assign(kind: T) -> bool
     )
 }
 
-fn is_modifier(kind: T) -> bool
-{
+fn is_modifier(kind: T) -> bool {
     matches!(kind, T::Thread | T::ChildThread | T::ThreadEndOn | T::BuiltinKw)
 }
 
-fn op_level(kind: T) -> Option<usize>
-{
+fn op_level(kind: T) -> Option<usize> {
     use T::*;
-    Some(match kind
-    {
+
+    Some(match kind {
         Coalesce => 0,
         OrOr => 1,
         AndAnd => 2,
@@ -82,115 +90,92 @@ fn op_level(kind: T) -> Option<usize>
     })
 }
 
-pub fn parse(toks: &[Token]) -> Result<Program, Said>
-{
+pub fn parse<'a>(toks: &'a [Token<'a>]) -> Result<Program<'a>, Said> {
     let mut p = Parser {
         toks,
         at: 0,
         depth: 0,
         tall: std::cell::Cell::new(None),
+        calls: FxMap::default(),
     };
+
     p.program().map_err(|m| m.said)
 }
 
-impl<'a> Parser<'a>
-{
-    fn tok(&self, k: usize) -> &'a Token
-    {
+impl<'a> Parser<'a> {
+    fn tok(&self, k: usize) -> &'a Token<'a> {
         let last = self.toks.len() - 1;
+
         &self.toks[(self.at + k).min(last)]
     }
 
-    fn kind(&self, k: usize) -> T
-    {
+    fn kind(&self, k: usize) -> T {
         self.tok(k).kind
     }
 
-    fn pos(&self) -> crate::fault::Pos
-    {
+    fn pos(&self) -> crate::fault::Pos {
         self.tok(0).pos()
     }
 
-    fn miss(&self, words: String) -> Miss
-    {
-        let t = self.tok(0);
+    fn miss(&self, words: String) -> Miss {
         Miss {
             at: self.at,
-            said: said(t.line as usize, t.col as usize + 1, words),
+            said: Said::at(self.pos(), words),
         }
     }
 
-    fn mismatched(&self, expecting: &str) -> Miss
-    {
+    fn mismatched(&self, expecting: &str) -> Miss {
         self.miss(format!("mismatched input '{}' expecting {expecting}", self.tok(0).text))
     }
 
-    fn no_viable(&self) -> Miss
-    {
+    fn no_viable(&self) -> Miss {
         self.miss(format!("no viable alternative at input '{}'", self.tok(0).text))
     }
 
-    fn eat(&mut self, kind: T) -> bool
-    {
-        match self.kind(0) == kind
-        {
-            true =>
-            {
+    fn eat(&mut self, kind: T) -> bool {
+        match self.kind(0) == kind {
+            true => {
                 self.at += 1;
+
                 true
             }
             false => false,
         }
     }
 
-    fn expect(&mut self, kind: T, shown: &str) -> P<&'a Token>
-    {
-        match self.kind(0) == kind
-        {
-            true =>
-            {
-                self.at += 1;
-                Ok(&self.toks[self.at - 1])
-            }
+    fn expect(&mut self, kind: T, shown: &str) -> P<&'a Token<'a>> {
+        match self.eat(kind) {
+            true => Ok(&self.toks[self.at - 1]),
             false => Err(self.mismatched(&format!("'{shown}'"))),
         }
     }
 
-    fn ident(&mut self) -> P<&'a Token>
-    {
-        match self.kind(0)
-        {
-            T::Ident =>
-            {
-                self.at += 1;
-                Ok(&self.toks[self.at - 1])
-            }
-            _ => Err(self.mismatched("IDENTIFIER")),
+    fn ident(&mut self) -> P<&'a Token<'a>> {
+        match self.eat(T::Ident) {
+            true => Ok(&self.toks[self.at - 1]),
+            false => Err(self.mismatched("IDENTIFIER")),
         }
     }
 
-    fn enter(&mut self) -> P<()>
-    {
+    fn enter(&mut self) -> P<()> {
         self.depth += 1;
-        match self.depth > DEPTH
-        {
+
+        match self.depth > DEPTH {
             true => Err(self.miss("nested too deeply".to_string())),
             false => Ok(()),
         }
     }
 
-    fn leave(&mut self)
-    {
+    fn leave(&mut self) {
         self.depth -= 1;
     }
 
-    fn expr(&self, start: usize, kind: E) -> Expr
-    {
+    fn expr(&self, start: usize, kind: E<'a>) -> Expr<'a> {
         let height = kind.inner_height() + 1;
-        if height > HEIGHT && self.tall.get().is_none()
-        {
+        if height > HEIGHT && self.tall.get().is_none() {
             self.tall.set(Some(start));
         }
+
         Expr {
             pos: self.toks[start].pos(),
             span: (start as u32, self.at as u32),
@@ -199,44 +184,40 @@ impl<'a> Parser<'a>
         }
     }
 
-    fn program(&mut self) -> P<Program>
-    {
+    fn program(&mut self) -> P<Program<'a>> {
         let mut items = Vec::new();
-        loop
-        {
+        loop {
             let pos = self.pos();
-            let item = match self.kind(0)
-            {
+            let item = match self.kind(0) {
                 T::Eof => break,
-                T::DevOpen =>
-                {
+                T::DevOpen => {
                     self.at += 1;
+
                     Item::DevOpen(pos)
                 }
-                T::DevClose =>
-                {
+                T::DevClose => {
                     self.at += 1;
+
                     Item::DevClose(pos)
                 }
-                T::Include | T::Using =>
-                {
+                T::Include | T::Using => {
                     self.at += 1;
                     let path = self.name_or_path()?;
                     self.expect(T::Semi, ";")?;
+
                     Item::Include { pos, path }
                 }
-                T::UsingAnimtree =>
-                {
+                T::UsingAnimtree => {
                     self.at += 1;
                     self.expect(T::LParen, "(")?;
                     let tree_pos = self.pos();
-                    let tree = self.expect(T::Str, "STRING")?.text.to_string();
+                    let tree = self.expect(T::Str, "STRING")?.text;
                     self.expect(T::RParen, ")")?;
                     self.expect(T::Semi, ";")?;
+
                     Item::UsingAnimtree { pos, tree, tree_pos }
                 }
-                T::Precache =>
-                {
+                T::Precache => {
                     self.at += 1;
                     self.expect(T::LParen, "(")?;
                     self.expect(T::Str, "STRING")?;
@@ -244,117 +225,117 @@ impl<'a> Parser<'a>
                     self.expect(T::Str, "STRING")?;
                     self.expect(T::RParen, ")")?;
                     self.expect(T::Semi, ";")?;
+
                     Item::Precache { pos }
                 }
-                T::Namespace =>
-                {
+                T::Namespace => {
                     self.at += 1;
-                    let name = self.ident()?.text.to_string();
+                    let name = self.ident()?.text;
                     self.expect(T::Semi, ";")?;
+
                     Item::Namespace { pos, name }
                 }
-                T::File =>
-                {
+                T::File => {
                     self.at += 1;
                     let name = self.name_or_path()?;
                     self.expect(T::Semi, ";")?;
+
                     Item::FileNamespace { pos, name }
                 }
-                T::Constexpr | T::Define =>
-                {
+                T::Constexpr | T::Define => {
                     self.at += 1;
-                    let name = self.ident()?.text.to_string();
+                    let name = self.ident()?.text;
                     self.expect(T::Assign, "=")?;
                     let value = self.expression()?;
                     self.expect(T::Semi, ";")?;
+
                     Item::Constexpr { pos, name, value }
                 }
-                T::StaticAssert =>
-                {
+                T::StaticAssert => {
                     self.at += 1;
                     self.expect(T::LParen, "(")?;
+
                     let condition = self.expression()?;
-                    let message = match self.eat(T::Comma)
-                    {
-                        true => Some(self.expect(T::Str, "STRING")?.text.to_string()),
+                    let message = match self.eat(T::Comma) {
+                        true => Some(self.expect(T::Str, "STRING")?.text),
                         false => None,
                     };
+
                     self.expect(T::RParen, ")")?;
                     self.expect(T::Semi, ";")?;
+
                     Item::StaticAssert { pos, condition, message }
                 }
                 T::Class => Item::Class(self.class_def()?),
-                T::Function | T::Private | T::Autoexec | T::EventHandler | T::Detour | T::Ident | T::LParen =>
-                {
+                T::Function | T::Private | T::Autoexec | T::EventHandler | T::Detour | T::Ident | T::LParen => {
                     Item::Function(self.function()?)
                 }
-                _ =>
-                {
+                _ => {
                     return Err(self.miss(format!(
                         "extraneous input '{}' expecting a function or a directive",
                         self.tok(0).text
                     )));
                 }
             };
+
             items.push(item);
         }
+
         Ok(Program { items })
     }
 
-    fn name_or_path(&mut self) -> P<String>
-    {
-        match self.kind(0)
-        {
-            T::Ident | T::Path =>
-            {
+    fn name_or_path(&mut self) -> P<&'a str> {
+        match self.kind(0) {
+            T::Ident | T::Path => {
                 self.at += 1;
-                Ok(self.toks[self.at - 1].text.to_string())
+
+                Ok(self.toks[self.at - 1].text)
             }
             _ => Err(self.mismatched("{IDENTIFIER, PATH}")),
         }
     }
 
-    fn class_def(&mut self) -> P<ClassDef>
-    {
+    fn class_def(&mut self) -> P<ClassDef<'a>> {
         let pos = self.pos();
         self.at += 1;
-        let name = self.ident()?.text.to_string();
+
+        let name = self.ident()?.text;
         let mut parents = false;
-        if self.eat(T::Colon)
-        {
+        if self.eat(T::Colon) {
             parents = true;
             self.ident()?;
-            while self.eat(T::Comma)
-            {
+
+            while self.eat(T::Comma) {
                 self.ident()?;
             }
         }
+
         let open = self.pos();
         self.expect(T::LBrace, "{")?;
+
         let mut vars = Vec::new();
-        loop
-        {
-            match self.kind(0)
-            {
-                T::Var =>
-                {
+        loop {
+            match self.kind(0) {
+                T::Var => {
                     self.at += 1;
                     self.ident()?;
-                    if self.eat(T::Assign)
-                    {
+
+                    if self.eat(T::Assign) {
                         self.expression()?;
                     }
+
                     self.expect(T::Semi, ";")?;
                     vars.push(self.pos());
                 }
                 T::RBrace | T::Eof => break,
-                _ =>
-                {
+                _ => {
                     self.function()?;
                 }
             }
         }
+
         self.expect(T::RBrace, "}")?;
+
         Ok(ClassDef {
             pos,
             name,
@@ -364,107 +345,93 @@ impl<'a> Parser<'a>
         })
     }
 
-    fn number(&mut self) -> P<Expr>
-    {
+    fn number(&mut self) -> P<Expr<'a>> {
         let start = self.at;
         let t = self.tok(0);
-        let kind = match t.kind
-        {
+        let kind = match t.kind {
             T::Ident => E::Ident {
-                name: t.text.to_string(),
+                name: t.text,
                 lvalue: false,
             },
-            k if is_number(k) => E::Int
-            {
-                kind: k,
-                text: t.text.to_string(),
-            },
+            k if is_number(k) => E::Int { kind: k, text: t.text },
             _ => return Err(self.mismatched("a number")),
         };
+
         self.at += 1;
+
         Ok(self.expr(start, kind))
     }
 
-    fn function(&mut self) -> P<Function>
-    {
+    fn function(&mut self) -> P<Function<'a>> {
         self.enter()?;
         let pos = self.pos();
         let mut mods = Vec::new();
-        if self.eat(T::Function)
-        {
+        if self.eat(T::Function) {
             mods.push(Modifier::Function);
         }
-        if self.eat(T::Private)
-        {
+
+        if self.eat(T::Private) {
             mods.push(Modifier::Private);
         }
-        if self.eat(T::Autoexec)
-        {
+
+        if self.eat(T::Autoexec) {
             let ordered = self.kind(0) == T::LParen
                 && is_number(self.kind(1))
                 && self.kind(2) == T::RParen
                 && matches!(self.kind(3), T::EventHandler | T::Detour | T::Ident | T::LParen);
-            let order = match ordered
-            {
-                true =>
-                {
+
+            let order = match ordered {
+                true => {
                     self.at += 1;
                     let n = self.number()?;
                     self.at += 1;
+
                     Some(n)
                 }
                 false => None,
             };
+
             mods.push(Modifier::Autoexec { order });
         }
-        if self.kind(0) == T::EventHandler
-        {
+
+        if self.kind(0) == T::EventHandler {
             let at = self.pos();
             self.at += 1;
             self.expect(T::LBracket, "[")?;
-            let event = self.ident()?.text.to_string();
+            let event = self.ident()?.text;
             self.expect(T::RBracket, "]")?;
             mods.push(Modifier::EventHandler { pos: at, event });
         }
-        if self.eat(T::Detour)
-        {
+
+        if self.eat(T::Detour) {
             self.ident()?;
-            if self.eat(T::Lt)
-            {
+            if self.eat(T::Lt) {
                 self.expect(T::Path, "PATH")?;
                 self.expect(T::Gt, ">")?;
                 self.expect(T::Scope, "::")?;
                 self.ident()?;
             }
+
             mods.push(Modifier::Detour);
         }
-        let name = match self.kind(0)
-        {
-            T::Ident =>
-            {
+
+        let name = match self.kind(0) {
+            T::Ident => {
                 let t = self.tok(0);
                 self.at += 1;
-                Some((t.text.to_string(), t.pos()))
+
+                Some((t.text, t.pos()))
             }
             _ => None,
         };
+
         self.expect(T::LParen, "(")?;
-        let mut params = Vec::new();
-        if self.kind(0) != T::RParen
-        {
-            loop
-            {
-                params.push(self.param()?);
-                if !self.eat(T::Comma)
-                {
-                    break;
-                }
-            }
-        }
+        let params = self.listed(Self::param)?;
         self.expect(T::RParen, ")")?;
         self.eat(T::Arrow);
         let body = self.block()?;
         self.leave();
+
         Ok(Function {
             pos,
             mods,
@@ -474,83 +441,72 @@ impl<'a> Parser<'a>
         })
     }
 
-    fn param(&mut self) -> P<Param>
-    {
+    fn param(&mut self) -> P<Param<'a>> {
         let pos = self.pos();
-        if self.eat(T::Ellipsis)
-        {
+        if self.eat(T::Ellipsis) {
             return Ok(Param::Vararg { pos });
         }
-        let modifier = match self.kind(0)
-        {
-            T::Star | T::Amp =>
-            {
+
+        let modifier = match self.kind(0) {
+            T::Star | T::Amp => {
                 self.at += 1;
+
                 Some(self.toks[self.at - 1].kind)
             }
             _ => None,
         };
+
         let t = self.ident()?;
-        let default = match self.eat(T::Assign)
-        {
+        let default = match self.eat(T::Assign) {
             true => Some(self.expression()?),
             false => None,
         };
+
         Ok(Param::Plain {
             pos,
             modifier,
-            name: t.text.to_string(),
+            name: t.text,
             name_pos: t.pos(),
             default,
         })
     }
 
-    fn block(&mut self) -> P<Block>
-    {
+    fn block(&mut self) -> P<Block<'a>> {
+        self.block_between((T::LBrace, "{"), (T::RBrace, "}"))
+    }
+
+    fn block_between(&mut self, (open, open_shown): (T, &str), (close, close_shown): (T, &str)) -> P<Block<'a>> {
         let pos = self.pos();
-        self.expect(T::LBrace, "{")?;
+        self.expect(open, open_shown)?;
+
         let mut stmts = Vec::new();
-        while !matches!(self.kind(0), T::RBrace | T::Eof)
-        {
+        while self.kind(0) != close && self.kind(0) != T::Eof {
             stmts.push(self.statement()?);
         }
+
         let end = self.pos();
-        self.expect(T::RBrace, "}")?;
+        self.expect(close, close_shown)?;
+
         Ok(Block { pos, stmts, end })
     }
 
-    fn statement(&mut self) -> P<Stmt>
-    {
+    fn statement(&mut self) -> P<Stmt<'a>> {
         self.enter()?;
         let pos = self.pos();
-        let label = match self.kind(0) == T::Ident && self.kind(1) == T::Colon
-        {
-            true =>
-            {
-                let name = self.tok(0).text.to_string();
+        let label = match self.kind(0) == T::Ident && self.kind(1) == T::Colon {
+            true => {
+                let name = self.tok(0).text;
                 self.at += 2;
+
                 Some(name)
             }
             false => None,
         };
-        let kind = match self.kind(0)
-        {
+
+        let kind = match self.kind(0) {
             T::LBrace => self.brace_statement()?,
-            T::DevOpen =>
-            {
-                let open = self.pos();
-                self.at += 1;
-                let mut stmts = Vec::new();
-                while !matches!(self.kind(0), T::DevClose | T::Eof)
-                {
-                    stmts.push(self.statement()?);
-                }
-                let end = self.pos();
-                self.expect(T::DevClose, "#/")?;
-                StmtKind::Dev(Block { pos: open, stmts, end })
-            }
-            T::For =>
-            {
+            T::DevOpen => StmtKind::Dev(self.block_between((T::DevOpen, "/#"), (T::DevClose, "#/"))?),
+            T::For => {
                 self.at += 1;
                 self.expect(T::LParen, "(")?;
                 let init = self.optional_expression(T::Semi)?;
@@ -561,6 +517,7 @@ impl<'a> Parser<'a>
                 let close = self.pos();
                 self.expect(T::RParen, ")")?;
                 let body = Box::new(self.statement()?);
+
                 StmtKind::For {
                     init,
                     cond,
@@ -569,30 +526,29 @@ impl<'a> Parser<'a>
                     close,
                 }
             }
-            T::While =>
-            {
+            T::While => {
                 self.at += 1;
-                self.expect(T::LParen, "(")?;
-                let cond = self.expression()?;
-                self.expect(T::RParen, ")")?;
+                let cond = self.in_parens()?;
+
                 StmtKind::While {
                     cond,
                     body: Box::new(self.statement()?),
                 }
             }
-            T::Foreach =>
-            {
+            T::Foreach => {
                 self.at += 1;
                 self.expect(T::LParen, "(")?;
-                let first = self.ident()?.text.to_string();
-                let (key, value) = match self.eat(T::Comma)
-                {
-                    true => (Some(first), self.ident()?.text.to_string()),
+
+                let first = self.ident()?.text;
+                let (key, value) = match self.eat(T::Comma) {
+                    true => (Some(first), self.ident()?.text),
                     false => (None, first),
                 };
+
                 self.expect(T::In, "in")?;
                 let array = self.expression()?;
                 self.expect(T::RParen, ")")?;
+
                 StmtKind::Foreach {
                     key,
                     value,
@@ -600,68 +556,84 @@ impl<'a> Parser<'a>
                     body: Box::new(self.statement()?),
                 }
             }
-            T::If =>
-            {
+            T::If => {
                 self.at += 1;
-                self.expect(T::LParen, "(")?;
-                let cond = self.expression()?;
-                self.expect(T::RParen, ")")?;
+                let cond = self.in_parens()?;
                 let then = Box::new(self.statement()?);
-                let otherwise = match self.kind(0)
-                {
-                    T::Else =>
-                    {
+                let otherwise = match self.kind(0) {
+                    T::Else => {
                         let at = self.pos();
                         self.at += 1;
+
                         Some((at, Box::new(self.statement()?)))
                     }
                     _ => None,
                 };
+
                 StmtKind::If { cond, then, otherwise }
             }
             T::Switch => self.switch()?,
             _ => StmtKind::Inst(self.inst()?),
         };
+
         self.leave();
+
         Ok(Stmt { pos, label, kind })
     }
 
-    fn optional_expression(&mut self, end: T) -> P<Option<Expr>>
-    {
-        match self.kind(0) == end
-        {
+    fn in_parens(&mut self) -> P<Expr<'a>> {
+        self.expect(T::LParen, "(")?;
+        let inner = self.expression()?;
+        self.expect(T::RParen, ")")?;
+
+        Ok(inner)
+    }
+
+    fn listed<R>(&mut self, each: impl Fn(&mut Self) -> P<R>) -> P<Vec<R>> {
+        let mut out = Vec::new();
+        if self.kind(0) == T::RParen {
+            return Ok(out);
+        }
+
+        loop {
+            out.push(each(self)?);
+            if !self.eat(T::Comma) {
+                return Ok(out);
+            }
+        }
+    }
+
+    fn optional_expression(&mut self, end: T) -> P<Option<Expr<'a>>> {
+        match self.kind(0) == end {
             true => Ok(None),
             false => Ok(Some(self.expression()?)),
         }
     }
 
-    fn brace_statement(&mut self) -> P<StmtKind>
-    {
+    fn brace_statement(&mut self) -> P<StmtKind<'a>> {
         let (save, depth) = (self.at, self.depth);
-        match self.block()
-        {
+
+        match self.block() {
             Ok(block) if self.kind(0) != T::Semi => Ok(StmtKind::Block(block)),
-            Ok(block) =>
-            {
+            Ok(block) => {
                 let after = self.at;
                 self.at = save;
-                match self.inst()
-                {
+
+                match self.inst() {
                     Ok(inst) => Ok(StmtKind::Inst(inst)),
-                    Err(_) =>
-                    {
+                    Err(_) => {
                         self.at = after;
                         self.depth = depth;
+
                         Ok(StmtKind::Block(block))
                     }
                 }
             }
-            Err(missed) =>
-            {
+            Err(missed) => {
                 self.at = save;
                 self.depth = depth;
-                match self.inst()
-                {
+
+                match self.inst() {
                     Ok(inst) => Ok(StmtKind::Inst(inst)),
                     Err(other) if other.at > missed.at => Err(other),
                     Err(_) => Err(missed),
@@ -670,61 +642,58 @@ impl<'a> Parser<'a>
         }
     }
 
-    fn switch(&mut self) -> P<StmtKind>
-    {
+    fn switch(&mut self) -> P<StmtKind<'a>> {
         self.at += 1;
-        self.expect(T::LParen, "(")?;
-        let value = self.expression()?;
-        self.expect(T::RParen, ")")?;
+        let value = self.in_parens()?;
         self.expect(T::LBrace, "{")?;
+
         let mut cases = Vec::new();
-        loop
-        {
+        loop {
             let pos = self.pos();
-            let value = match self.kind(0)
-            {
-                T::Case =>
-                {
+            let value = match self.kind(0) {
+                T::Case => {
                     self.at += 1;
+
                     Some(self.const_expr()?)
                 }
-                T::Default =>
-                {
+                T::Default => {
                     self.at += 1;
+
                     None
                 }
                 _ => break,
             };
+
             self.expect(T::Colon, ":")?;
             let body = self.pos();
             let mut stmts = Vec::new();
-            while !matches!(self.kind(0), T::Case | T::Default | T::RBrace | T::Eof)
-            {
+            while !matches!(self.kind(0), T::Case | T::Default | T::RBrace | T::Eof) {
                 stmts.push(self.statement()?);
             }
+
             cases.push(Case { pos, value, stmts, body });
         }
-        if cases.is_empty()
-        {
+
+        if cases.is_empty() {
             return Err(self.mismatched("{'case', 'default'}"));
         }
+
         let close = self.pos();
         self.expect(T::RBrace, "}")?;
+
         Ok(StmtKind::Switch { value, cases, close })
     }
 
-    fn unpack_ahead(&self) -> bool
-    {
+    fn unpack_ahead(&self) -> bool {
         let mut k = 1;
-        loop
-        {
-            if self.kind(k) != T::Ident
-            {
+
+        loop {
+            if self.kind(k) != T::Ident {
                 return false;
             }
+
             k += 1;
-            match self.kind(k)
-            {
+            match self.kind(k) {
                 T::Comma => k += 1,
                 T::RBracket => return self.kind(k + 1) == T::Assign,
                 _ => return false,
@@ -732,79 +701,74 @@ impl<'a> Parser<'a>
         }
     }
 
-    fn inst(&mut self) -> P<Inst>
-    {
-        let inst = match self.kind(0)
-        {
-            T::Builtin =>
-            {
+    fn inst(&mut self) -> P<Inst<'a>> {
+        let inst = match self.kind(0) {
+            T::Builtin => {
                 let t = self.tok(0);
                 self.at += 1;
-                let arg = match self.kind(0)
-                {
+
+                let arg = match self.kind(0) {
                     T::Semi => None,
-                    T::Ident if self.kind(1) == T::Semi =>
-                    {
+                    T::Ident if self.kind(1) == T::Semi => {
                         let n = self.tok(0);
                         self.at += 1;
-                        Some(OpArg::Ident(n.text.to_string(), n.pos()))
+
+                        Some(OpArg::Ident(n.text, n.pos()))
                     }
                     _ => Some(OpArg::Expr(self.expression()?)),
                 };
+
                 Inst::Operator {
-                    word: t.text.to_string(),
+                    word: t.text,
                     pos: t.pos(),
                     arg,
                 }
             }
-            T::Do =>
-            {
+            T::Do => {
                 self.at += 1;
                 let body = Box::new(self.statement()?);
                 self.expect(T::While, "while")?;
-                self.expect(T::LParen, "(")?;
-                let cond = self.expression()?;
-                self.expect(T::RParen, ")")?;
+                let cond = self.in_parens()?;
+
                 Inst::DoWhile { body, cond }
             }
-            T::NopLower | T::NopUpper =>
-            {
+            T::NopLower | T::NopUpper => {
                 self.at += 1;
-                let count = match self.eat(T::LParen)
-                {
-                    true =>
-                    {
+                let count = match self.eat(T::LParen) {
+                    true => {
                         let n = self.number()?;
                         self.expect(T::RParen, ")")?;
+
                         Some(n)
                     }
                     false => None,
                 };
+
                 Inst::Nop { count }
             }
-            T::DevOpCamel | T::DevOpLower | T::DevOpTitle =>
-            {
+            T::DevOpCamel | T::DevOpLower | T::DevOpTitle => {
                 self.at += 1;
                 self.expect(T::LParen, "(")?;
                 let value = self.number()?;
                 self.expect(T::RParen, ")")?;
+
                 Inst::DevOp { value }
             }
-            T::LBracket if self.unpack_ahead() =>
-            {
+            T::LBracket if self.unpack_ahead() => {
                 self.at += 1;
                 let mut names = Vec::new();
-                loop
-                {
+                loop {
                     let t = self.ident()?;
-                    names.push((t.text.to_string(), t.pos()));
-                    if !self.eat(T::Comma)
-                    {
+                    names.push((t.text, t.pos()));
+
+                    if !self.eat(T::Comma) {
                         break;
                     }
                 }
+
                 self.expect(T::RBracket, "]")?;
                 self.expect(T::Assign, "=")?;
+
                 Inst::Unpack {
                     names,
                     value: self.expression()?,
@@ -812,120 +776,115 @@ impl<'a> Parser<'a>
             }
             _ => Inst::Expr(self.expression()?),
         };
+
         self.expect(T::Semi, ";")?;
+
         Ok(inst)
     }
 
-    fn expression(&mut self) -> P<Expr>
-    {
+    fn expression(&mut self) -> P<Expr<'a>> {
         self.enter()?;
         let start = self.at;
         let e = self.binary(0)?;
-        let out = if is_assign(self.kind(0))
-        {
-            if !e.is_left_value()
-            {
+        let out = if is_assign(self.kind(0)) {
+            if !e.is_left_value() {
                 return Err(self.miss(format!("mismatched input '{}' expecting ';'", self.tok(0).text)));
             }
+
             let op = self.kind(0);
             self.at += 1;
             let target = left(e);
             let value = self.expression()?;
+
             self.expr(start, E::Set { op, target, value })
-        }
-        else if self.eat(T::Question)
-        {
+        } else if self.eat(T::Question) {
             let a = self.expression()?;
             self.expect(T::Colon, ":")?;
             let b = self.expression()?;
+
             self.expr(start, E::Ternary(e, a, b))
-        }
-        else
-        {
+        } else {
             e
         };
-        if let Some(at) = self.tall.get()
-        {
-            let t = &self.toks[at];
+
+        if let Some(at) = self.tall.get() {
             return Err(Miss {
                 at,
-                said: said(t.line as usize, t.col as usize + 1, "expression nested too deeply"),
+                said: Said::at(self.toks[at].pos(), "expression nested too deeply"),
             });
         }
+
         self.leave();
+
         Ok(out)
     }
 
-    fn binary(&mut self, min: usize) -> P<Expr>
-    {
+    fn binary(&mut self, min: usize) -> P<Expr<'a>> {
         let start = self.at;
         let mut left = self.unary()?;
-        while let Some(level) = op_level(self.kind(0)).filter(|&l| l >= min)
-        {
+        while let Some(level) = op_level(self.kind(0)).filter(|&l| l >= min) {
             let op = self.kind(0);
             self.at += 1;
             let right = self.binary(level + 1)?;
             left = self.expr(start, E::Binary { op, left, right });
         }
+
         Ok(left)
     }
 
-    fn unary(&mut self) -> P<Expr>
-    {
+    fn unary(&mut self) -> P<Expr<'a>> {
         let start = self.at;
-        match self.kind(0)
-        {
-            T::Bang | T::Tilde =>
-            {
+        match self.kind(0) {
+            T::Bang | T::Tilde => {
                 let op = self.kind(0);
                 self.at += 1;
                 self.enter()?;
                 let operand = self.postfix()?;
                 self.leave();
+
                 return Ok(self.expr(start, E::Unary { op, operand }));
             }
-            T::PlusPlus | T::MinusMinus =>
-            {
+            T::PlusPlus | T::MinusMinus => {
                 let op = self.kind(0);
                 self.at += 1;
+
                 let target = self.postfix()?;
-                if !target.is_left_value()
-                {
+                if !target.is_left_value() {
                     return Err(self.no_viable());
                 }
+
                 return Ok(self.expr(start, E::PreInc { op, target: left(target) }));
             }
             _ => {}
         }
+
         let e = self.postfix()?;
-        match self.kind(0)
-        {
-            T::PlusPlus | T::MinusMinus if e.is_left_value() =>
-            {
+
+        match self.kind(0) {
+            T::PlusPlus | T::MinusMinus if e.is_left_value() => {
                 let op = self.kind(0);
                 self.at += 1;
+
                 Ok(self.expr(start, E::PostInc { op, target: left(e) }))
             }
-            T::Is =>
-            {
+            T::Is => {
                 self.at += 1;
                 let not = self.eat(T::Not);
-                let type_name = match self.kind(0)
-                {
-                    T::Ident | T::Bool | T::Function | T::Undefined => self.tok(0).text.to_string(),
+                let type_name = match self.kind(0) {
+                    T::Ident | T::Bool | T::Function | T::Undefined => self.tok(0).text,
                     _ => return Err(self.mismatched("a type")),
                 };
+
                 self.at += 1;
+
                 Ok(self.expr(start, E::Is { value: e, not, type_name }))
             }
             _ => Ok(e),
         }
     }
 
-    fn call_ahead(&self) -> bool
-    {
-        match self.kind(0)
-        {
+    fn call_ahead(&self) -> bool {
+        match self.kind(0) {
             k if is_modifier(k) => true,
             T::Ident => matches!(self.kind(1), T::LParen | T::Scope),
             T::Path => self.kind(1) == T::Scope,
@@ -933,39 +892,30 @@ impl<'a> Parser<'a>
         }
     }
 
-    fn postfix(&mut self) -> P<Expr>
-    {
+    fn postfix(&mut self) -> P<Expr<'a>> {
         let start = self.at;
         let (mut e, mut shape) = self.primary()?;
-        loop
-        {
-            if shape == Shape::CallExp
-            {
+        loop {
+            if shape == Shape::CallExp {
                 break;
             }
-            match self.kind(0)
-            {
-                T::Dot | T::QuestionDot =>
-                {
+
+            match self.kind(0) {
+                T::Dot | T::QuestionDot => {
                     let safe = self.kind(0) == T::QuestionDot;
                     self.at += 1;
-                    let field = match self.kind(0)
-                    {
-                        T::Ident =>
-                        {
+
+                    let field = match self.kind(0) {
+                        T::Ident => {
                             let t = self.tok(0);
                             self.at += 1;
-                            Field::Name(t.text.to_string(), t.pos())
+
+                            Field::Name(t.text, t.pos())
                         }
-                        T::LParen =>
-                        {
-                            self.at += 1;
-                            let inner = self.expression()?;
-                            self.expect(T::RParen, ")")?;
-                            Field::Expr(inner)
-                        }
+                        T::LParen => Field::Expr(self.in_parens()?),
                         _ => return Err(self.mismatched("{'(', IDENTIFIER}")),
                     };
+
                     e = self.expr(
                         start,
                         E::Field {
@@ -974,124 +924,123 @@ impl<'a> Parser<'a>
                             safe,
                         },
                     );
+
                     shape = Shape::LValue;
                 }
-                T::LBracket =>
-                {
+                T::LBracket => {
                     if self.kind(1) == T::LBracket
                         && let Some(call) = self.pointer_call(Some(e.clone()), start)?
                     {
                         e = call;
-                        shape = match shape
-                        {
-                            Shape::LValue => Shape::CallExp,
-                            _ => Shape::Call,
-                        };
+                        shape = shape.called();
                         continue;
                     }
+
                     self.at += 1;
                     let index = self.expression()?;
                     self.expect(T::RBracket, "]")?;
                     e = self.expr(start, E::Index { object: left(e), index });
                     shape = Shape::LValue;
                 }
-                _ if self.call_ahead() =>
-                {
-                    shape = match shape
-                    {
-                        Shape::LValue => Shape::CallExp,
-                        _ => Shape::Call,
-                    };
+                _ if self.call_ahead() => {
+                    shape = shape.called();
                     e = self.call(Some(e), start)?;
                 }
                 _ => break,
             }
         }
+
         Ok(e)
     }
 
-    fn pointer_call(&mut self, caller: Option<Expr>, start: usize) -> P<Option<Expr>>
-    {
-        let (save, depth) = (self.at, self.depth);
-        let probe = (|| -> P<bool> {
-            self.at += 2;
-            self.expression()?;
-            self.expect(T::RBracket, "]")?;
-            self.expect(T::RBracket, "]")?;
-            Ok(matches!(self.kind(0), T::LParen | T::ClassArrow))
-        })();
-        self.at = save;
-        self.depth = depth;
-        match probe
-        {
-            Ok(true) => Ok(Some(self.call(caller, start)?)),
-            _ => Ok(None),
+    fn pointer_call(&mut self, caller: Option<Expr<'a>>, start: usize) -> P<Option<Expr<'a>>> {
+        let calls = match self.calls.get(&self.at) {
+            Some(calls) => *calls,
+            None => self.probe_call(),
+        };
+
+        match calls {
+            true => Ok(Some(self.call(caller, start)?)),
+            false => Ok(None),
         }
     }
 
-    fn call(&mut self, caller: Option<Expr>, start: usize) -> P<Expr>
-    {
-        let modifier = match is_modifier(self.kind(0))
-        {
-            true =>
-            {
+    fn pointer(&mut self) -> P<Expr<'a>> {
+        self.at += 2;
+        let inner = self.expression()?;
+        self.expect(T::RBracket, "]")?;
+        self.expect(T::RBracket, "]")?;
+
+        Ok(inner)
+    }
+
+    fn probe_call(&mut self) -> bool {
+        let (save, depth) = (self.at, self.depth);
+        let probe = (|| -> P<bool> {
+            self.pointer()?;
+
+            Ok(matches!(self.kind(0), T::LParen | T::ClassArrow))
+        })();
+
+        self.at = save;
+        self.depth = depth;
+        let calls = probe.unwrap_or(false);
+        self.calls.insert(save, calls);
+
+        calls
+    }
+
+    fn call(&mut self, caller: Option<Expr<'a>>, start: usize) -> P<Expr<'a>> {
+        let named = self.kind(0) == T::BuiltinKw && self.kind(1) == T::Scope;
+        let modifier = match is_modifier(self.kind(0)) && !named {
+            true => {
                 let t = self.tok(0);
                 self.at += 1;
+
                 Some((t.kind, t.pos()))
             }
             false => None,
         };
+
         let target_pos = self.pos();
-        let target = match self.kind(0)
-        {
-            T::LBracket if self.kind(1) == T::LBracket =>
-            {
-                self.at += 2;
-                let inner = self.expression()?;
-                self.expect(T::RBracket, "]")?;
-                self.expect(T::RBracket, "]")?;
-                match self.eat(T::ClassArrow)
-                {
-                    true => Target::ClassPointer(inner, self.ident()?.text.to_string()),
+        let target = match self.kind(0) {
+            T::LBracket if self.kind(1) == T::LBracket => {
+                let inner = self.pointer()?;
+
+                match self.eat(T::ClassArrow) {
+                    true => Target::ClassPointer(inner, self.ident()?.text),
                     false => Target::Pointer(inner),
                 }
             }
-            T::Ident | T::Path if self.kind(1) == T::Scope =>
-            {
+            T::BuiltinKw if self.kind(1) == T::Scope => {
+                self.at += 2;
+
+                Target::Builtin(self.ident()?.text)
+            }
+            T::Ident | T::Path if self.kind(1) == T::Scope => {
                 let ns = self.tok(0);
                 self.at += 2;
                 let name = self.ident()?;
+
                 Target::Name {
-                    ns: Some((ns.text.to_string(), ns.kind == T::Path)),
-                    name: name.text.to_string(),
+                    ns: Some((ns.text, ns.kind == T::Path)),
+                    name: name.text,
                 }
             }
-            T::Ident =>
-            {
+            T::Ident => {
                 let name = self.tok(0);
                 self.at += 1;
-                Target::Name {
-                    ns: None,
-                    name: name.text.to_string(),
-                }
+
+                Target::Name { ns: None, name: name.text }
             }
             _ => return Err(self.mismatched("{'[', IDENTIFIER, PATH}")),
         };
+
         self.expect(T::LParen, "(")?;
         let args_pos = self.pos();
-        let mut args = Vec::new();
-        if self.kind(0) != T::RParen
-        {
-            loop
-            {
-                args.push(self.expression()?);
-                if !self.eat(T::Comma)
-                {
-                    break;
-                }
-            }
-        }
+        let args = self.listed(Self::expression)?;
         self.expect(T::RParen, ")")?;
+
         Ok(self.expr(
             start,
             E::Call(Call {
@@ -1105,77 +1054,63 @@ impl<'a> Parser<'a>
         ))
     }
 
-    fn lambda_ahead(&self, open: usize) -> bool
-    {
+    fn lambda_ahead(&self, open: usize) -> bool {
         let mut depth = 0usize;
         let mut k = open;
-        while k < self.toks.len()
-        {
-            match self.toks[k].kind
-            {
+        while k < self.toks.len() {
+            match self.toks[k].kind {
                 T::LParen | T::LBracket | T::LBrace => depth += 1,
-                T::RParen | T::RBracket | T::RBrace =>
-                {
+                T::RParen | T::RBracket | T::RBrace => {
                     depth = depth.saturating_sub(1);
-                    if depth == 0
-                    {
+                    if depth == 0 {
                         return matches!(self.toks.get(k + 1).map(|t| t.kind), Some(T::LBrace | T::Arrow));
                     }
                 }
                 T::Eof | T::Semi => return false,
                 _ => {}
             }
+
             k += 1;
         }
+
         false
     }
 
-    fn primary(&mut self) -> P<(Expr, Shape)>
-    {
+    fn primary(&mut self) -> P<(Expr<'a>, Shape)> {
         let start = self.at;
-        match self.kind(0)
-        {
+
+        match self.kind(0) {
             k if is_modifier(k) => Ok((self.call(None, start)?, Shape::Call)),
-            T::Ident => match self.kind(1)
-            {
+            T::Ident => match self.kind(1) {
                 T::LParen if self.lambda_ahead(self.at + 1) => Ok((self.lambda()?, Shape::Const)),
                 T::LParen | T::Scope => Ok((self.call(None, start)?, Shape::Call)),
-                _ =>
-                {
-                    let name = self.tok(0).text.to_string();
+                _ => {
+                    let name = self.tok(0).text;
                     self.at += 1;
+
                     Ok((self.expr(start, E::Ident { name, lvalue: false }), Shape::Ident))
                 }
             },
             T::Path => Ok((self.call(None, start)?, Shape::Call)),
-            T::LBracket =>
-            {
+            T::LBracket => {
                 if self.kind(1) == T::LBracket
                     && let Some(call) = self.pointer_call(None, start)?
                 {
                     return Ok((call, Shape::Call));
                 }
+
                 Ok((self.array()?, Shape::Const))
             }
             T::LParen if self.lambda_ahead(self.at) => Ok((self.lambda()?, Shape::Const)),
-            T::LParen =>
-            {
+            T::LParen => {
                 self.at += 1;
                 let first = self.expression()?;
-                match self.kind(0)
-                {
-                    T::Comma =>
-                    {
-                        self.at += 1;
-                        let y = self.expression()?;
-                        self.expect(T::Comma, ",")?;
-                        let z = self.expression()?;
+
+                match self.kind(0) {
+                    T::Comma => Ok((self.vector(start, first)?, Shape::Const)),
+                    _ => {
                         self.expect(T::RParen, ")")?;
-                        Ok((self.expr(start, E::Vector(first, y, z)), Shape::Const))
-                    }
-                    _ =>
-                    {
-                        self.expect(T::RParen, ")")?;
+
                         Ok((self.expr(start, E::Paren(first)), Shape::Paren))
                     }
                 }
@@ -1184,260 +1119,269 @@ impl<'a> Parser<'a>
         }
     }
 
-    fn constant(&mut self) -> P<Expr>
-    {
+    fn constant(&mut self) -> P<Expr<'a>> {
         let start = self.at;
         let t = self.tok(0);
-        let kind = match t.kind
-        {
+        let kind = match t.kind {
             T::Function | T::Private | T::Autoexec | T::EventHandler | T::Detour => return self.lambda(),
             T::LBrace => return self.structure(),
             T::Int10 | T::Int16 | T::Int8 | T::Int2 => E::Int {
                 kind: t.kind,
-                text: t.text.to_string(),
+                text: t.text,
             },
-            T::Float => E::Float(t.text.to_string()),
-            T::Bool => E::Bool(&*t.text == "true"),
+            T::Float => E::Float(t.text),
+            T::Bool => E::Bool(t.text == "true"),
             T::Undefined => E::Undefined,
-            T::Str => E::Str(t.text.to_string()),
-            T::IStr => E::IStr(t.text.to_string()),
-            T::HashStr => E::HashStr(t.text.to_string()),
-            T::ScrHash => E::ScrHash(t.text.to_string()),
-            T::AnimTree => E::AnimTree(t.text.to_string()),
-            T::New =>
-            {
+            T::Str => E::Str(t.text),
+            T::IStr => E::IStr(t.text),
+            T::HashStr => E::HashStr(t.text),
+            T::ScrHash => E::ScrHash(t.text),
+            T::AnimTree => E::AnimTree(t.text),
+            T::New => {
                 self.at += 1;
-                let name = self.ident()?.text.to_string();
+                let name = self.ident()?.text;
                 self.expect(T::LParen, "(")?;
-                let mut args = 0;
-                if self.kind(0) != T::RParen
-                {
-                    loop
-                    {
-                        self.expression()?;
-                        args += 1;
-                        if !self.eat(T::Comma)
-                        {
-                            break;
-                        }
-                    }
-                }
+                let args = self.listed(Self::expression)?.len();
                 self.expect(T::RParen, ")")?;
+
                 return Ok(self.expr(start, E::ClassInit { name, args }));
             }
             T::Amp => return self.function_ref(),
-            T::ConstexprKw =>
-            {
+            T::ConstexprKw => {
                 self.at += 1;
-                self.expect(T::LParen, "(")?;
-                let value = self.expression()?;
-                self.expect(T::RParen, ")")?;
+                let value = self.in_parens()?;
+
                 return Ok(self.expr(start, E::Constexpr(value)));
             }
-            T::At =>
-            {
+            T::At => {
                 self.at += 1;
-                if self.eat(T::LBracket)
-                {
+                if self.eat(T::LBracket) {
                     self.ident()?;
                     self.expect(T::Comma, ",")?;
                     self.ident()?;
                     self.expect(T::RBracket, "]")?;
+
                     return Ok(self.expr(start, E::DataRef));
                 }
+
                 self.ident()?;
                 self.expect(T::Lt, "<")?;
                 self.expect(T::Path, "PATH")?;
                 self.expect(T::Gt, ">")?;
                 self.expect(T::Scope, "::")?;
                 self.ident()?;
+
                 return Ok(self.expr(start, E::LazyRef));
             }
-            T::Percent =>
-            {
+            T::Percent => {
                 self.at += 1;
-                let first = self.ident()?.text.to_string();
-                let kind = match self.eat(T::Scope)
-                {
-                    true => E::AnimRef {
-                        tree: Some(first),
-                        anim: self.ident()?.text.to_string(),
-                    },
-                    false => E::AnimRef { tree: None, anim: first },
-                };
+                let mut tree = None;
+                let mut name = self.ident()?.text;
+                if self.eat(T::Scope) {
+                    tree = Some(name);
+                    name = self.ident()?.text;
+                }
+
+                let mut anim = Cow::Borrowed(name);
+                if self.eat(T::At) {
+                    let number = self.expect(T::Int10, "INTEGER10")?.text;
+                    anim = format!("{name}@{number}").into();
+                }
+
+                let kind = E::AnimRef { tree, anim };
+
                 return Ok(self.expr(start, kind));
             }
             _ => return Err(self.no_viable()),
         };
+
         self.at += 1;
+
         Ok(self.expr(start, kind))
     }
 
-    fn const_expr(&mut self) -> P<Expr>
-    {
+    fn const_expr(&mut self) -> P<Expr<'a>> {
         let start = self.at;
-        match self.kind(0)
-        {
+
+        match self.kind(0) {
             T::Ident if self.kind(1) == T::LParen && self.lambda_ahead(self.at + 1) => self.lambda(),
-            T::Ident =>
-            {
-                let name = self.tok(0).text.to_string();
+            T::Ident => {
+                let name = self.tok(0).text;
                 self.at += 1;
+
                 Ok(self.expr(start, E::Ident { name, lvalue: false }))
             }
             T::LParen if self.lambda_ahead(self.at) => self.lambda(),
-            T::LParen =>
-            {
+            T::LParen => {
                 self.at += 1;
                 let x = self.expression()?;
-                self.expect(T::Comma, ",")?;
-                let y = self.expression()?;
-                self.expect(T::Comma, ",")?;
-                let z = self.expression()?;
-                self.expect(T::RParen, ")")?;
-                Ok(self.expr(start, E::Vector(x, y, z)))
+
+                self.vector(start, x)
             }
             T::LBracket => self.array(),
             _ => self.constant(),
         }
     }
 
-    fn lambda(&mut self) -> P<Expr>
-    {
+    fn lambda(&mut self) -> P<Expr<'a>> {
         let start = self.at;
         let f = self.function()?;
+
         Ok(self.expr(start, E::Lambda(f)))
     }
 
-    fn array(&mut self) -> P<Expr>
-    {
+    fn vector(&mut self, start: usize, x: Expr<'a>) -> P<Expr<'a>> {
+        self.expect(T::Comma, ",")?;
+        let mut parts = vec![x, self.expression()?];
+        while parts.len() < 4 && self.eat(T::Comma) {
+            parts.push(self.expression()?);
+        }
+
+        self.expect(T::RParen, ")")?;
+
+        Ok(self.expr(start, E::Vector(parts)))
+    }
+
+    fn array(&mut self) -> P<Expr<'a>> {
         let start = self.at;
         self.expect(T::LBracket, "[")?;
+
         let mut entries = Vec::new();
-        if self.kind(0) != T::RBracket
-        {
-            loop
-            {
+        if self.kind(0) != T::RBracket {
+            loop {
                 let a = self.expression()?;
-                match self.eat(T::Colon)
-                {
+                match self.eat(T::Colon) {
                     true => entries.push((Some(a), self.expression()?)),
                     false => entries.push((None, a)),
                 }
-                if !self.eat(T::Comma) || self.kind(0) == T::RBracket
-                {
+
+                if !self.eat(T::Comma) || self.kind(0) == T::RBracket {
                     break;
                 }
             }
         }
+
         self.expect(T::RBracket, "]")?;
+
         Ok(self.expr(start, E::Array(entries)))
     }
 
-    fn structure(&mut self) -> P<Expr>
-    {
+    fn structure(&mut self) -> P<Expr<'a>> {
         let start = self.at;
         self.expect(T::LBrace, "{")?;
+
         let mut entries = Vec::new();
-        if self.kind(0) != T::RBrace
-        {
-            loop
-            {
+        if self.kind(0) != T::RBrace {
+            loop {
                 let key = self.expression()?;
                 self.expect(T::Colon, ":")?;
                 entries.push((key, self.expression()?));
-                if !self.eat(T::Comma) || self.kind(0) == T::RBrace
-                {
+
+                if !self.eat(T::Comma) || self.kind(0) == T::RBrace {
                     break;
                 }
             }
         }
+
         self.expect(T::RBrace, "}")?;
+
         Ok(self.expr(start, E::Struct(entries)))
     }
 
-    fn function_ref(&mut self) -> P<Expr>
-    {
+    fn function_ref(&mut self) -> P<Expr<'a>> {
         let start = self.at;
         self.at += 1;
-        if self.kind(0) == T::Ident && self.kind(1) == T::Scope && self.kind(2) == T::Ident
-        {
-            let ns = self.tok(0).text.to_string();
-            let name = self.tok(2).text.to_string();
-            self.at += 3;
-            return Ok(self.expr(start, E::FuncRef { ns: Some(ns), name }));
+
+        if self.eat(T::BuiltinKw) {
+            let method = match self.kind(0) {
+                T::Function => Some(false),
+                T::Ident if self.tok(0).text == "method" => Some(true),
+                _ => None,
+            };
+
+            self.at += usize::from(method.is_some());
+            self.expect(T::Scope, "::")?;
+            let name = self.ident()?.text;
+
+            return Ok(self.expr(start, E::BuiltinRef { name, method }));
         }
-        if self.kind(0) == T::Ident && !matches!(self.kind(1), T::Dot | T::QuestionDot | T::LBracket)
-        {
-            let name = self.tok(0).text.to_string();
+
+        if matches!(self.kind(0), T::Ident | T::Path) && self.kind(1) == T::Scope && self.kind(2) == T::Ident {
+            let ns = self.tok(0);
+            let name = self.tok(2).text;
+            self.at += 3;
+
+            let ns = Some((ns.text, ns.kind == T::Path));
+
+            return Ok(self.expr(start, E::FuncRef { ns, name }));
+        }
+
+        if self.kind(0) == T::Ident && !matches!(self.kind(1), T::Dot | T::QuestionDot | T::LBracket) {
+            let name = self.tok(0).text;
             self.at += 1;
+
             return Ok(self.expr(start, E::FuncRef { ns: None, name }));
         }
+
         let target = self.postfix()?;
-        if !matches!(*target.kind, E::Field { .. } | E::Index { .. })
-        {
+        if !matches!(*target.kind, E::Field { .. } | E::Index { .. }) {
             return Err(self.no_viable());
         }
+
         Ok(self.expr(start, E::VarRef(target)))
     }
 }
 
-fn left(mut e: Expr) -> Expr
-{
-    if let E::Ident { lvalue, .. } = e.kind.as_mut()
-    {
+fn left(mut e: Expr) -> Expr {
+    if let E::Ident { lvalue, .. } = e.kind.as_mut() {
         *lvalue = true;
     }
+
     e
 }
 
 #[cfg(test)]
-mod tests
-{
+mod tests {
+    use std::assert_matches;
+
     use super::super::lexer::lex;
     use super::*;
 
-    fn first_fn(text: &str) -> Function
-    {
-        let lexed = lex(text);
-        let program = parse(&lexed.tokens).unwrap_or_else(|e| panic!("{text}: {e:?}"));
-        match program.items.into_iter().next()
-        {
+    fn first_fn(text: &str) -> Function<'static> {
+        let tokens = lex(text.to_string().leak()).tokens.leak();
+        let program = parse(tokens).unwrap_or_else(|e| panic!("{text}: {e:?}"));
+
+        match program.items.into_iter().next() {
             Some(Item::Function(f)) => f,
             other => panic!("{other:?}"),
         }
     }
 
-    fn body_expr(text: &str) -> E
-    {
+    fn body_expr(text: &str) -> E<'static> {
         let f = first_fn(&format!("f() {{ {text}; }}"));
-        match f.body.stmts.into_iter().next().map(|s| s.kind)
-        {
+
+        match f.body.stmts.into_iter().next().map(|s| s.kind) {
             Some(StmtKind::Inst(Inst::Expr(e))) => *e.kind,
             other => panic!("{other:?}"),
         }
     }
 
     #[test]
-    fn names_are_constants_until_they_take_a_suffix()
-    {
-        assert!(matches!(body_expr("x"), E::Ident { lvalue: false, .. }));
-        match body_expr("x = y")
-        {
-            E::Set { target, value, .. } =>
-            {
-                assert!(matches!(*target.kind, E::Ident { lvalue: true, .. }));
-                assert!(matches!(*value.kind, E::Ident { lvalue: false, .. }));
+    fn names_are_constants_until_they_take_a_suffix() {
+        assert_matches!(body_expr("x"), E::Ident { lvalue: false, .. });
+
+        match body_expr("x = y") {
+            E::Set { target, value, .. } => {
+                assert_matches!(*target.kind, E::Ident { lvalue: true, .. });
+                assert_matches!(*value.kind, E::Ident { lvalue: false, .. });
             }
             other => panic!("{other:?}"),
         }
-        match body_expr("a.b[0] = 1")
-        {
-            E::Set { target, .. } => match *target.kind
-            {
-                E::Index { object, .. } => match *object.kind
-                {
-                    E::Field { object, .. } => assert!(matches!(*object.kind, E::Ident { lvalue: true, .. })),
+
+        match body_expr("a.b[0] = 1") {
+            E::Set { target, .. } => match *target.kind {
+                E::Index { object, .. } => match *object.kind {
+                    E::Field { object, .. } => assert_matches!(*object.kind, E::Ident { lvalue: true, .. }),
                     other => panic!("{other:?}"),
                 },
                 other => panic!("{other:?}"),
@@ -1447,68 +1391,87 @@ mod tests
     }
 
     #[test]
-    fn calls_take_the_shapes_antlr_gives()
-    {
-        assert!(matches!(
+    fn calls_take_the_shapes_antlr_gives() {
+        assert_matches!(
             body_expr("self thread foo(1, 2)"),
             E::Call(Call {
                 caller: Some(_),
                 modifier: Some(_),
                 ..
             })
-        ));
-        assert!(matches!(
+        );
+
+        assert_matches!(
             body_expr("[[ f ]](1)"),
             E::Call(Call {
                 target: Target::Pointer(_),
                 ..
             })
-        ));
-        assert!(matches!(body_expr("x = [[ f ]]"), E::Set { .. }));
-        assert!(matches!(
+        );
+
+        assert_matches!(body_expr("x = [[ f ]]"), E::Set { .. });
+        assert_matches!(
             body_expr("scripts\\mp\\utility::foo()"),
             E::Call(Call {
                 target: Target::Name { ns: Some((_, true)), .. },
                 ..
             })
-        ));
+        );
+
         let lexed = lex("f() { self.x foo().y = 1; }");
         assert!(parse(&lexed.tokens).is_err());
     }
 
     #[test]
-    fn less_binds_tighter_than_greater()
-    {
-        match body_expr("a > b < c")
-        {
-            E::Binary { op: T::Gt, right, .. } => assert!(matches!(*right.kind, E::Binary { op: T::Lt, .. })),
+    fn a_reference_takes_a_namespace_or_a_path() {
+        for (source, want) in [
+            ("x = &foo", None),
+            ("x = &util::foo", Some(("util", false))),
+            ("x = &scripts\\mp\\utility::foo", Some(("scripts\\mp\\utility", true))),
+            ("x = &namespace_12ab\\::foo", Some(("namespace_12ab\\", true))),
+        ] {
+            match body_expr(source) {
+                E::Set { value, .. } => match *value.kind {
+                    E::FuncRef { ns, name: "foo" } => assert_eq!(ns, want, "{source}"),
+                    other => panic!("{other:?}"),
+                },
+                other => panic!("{other:?}"),
+            }
+        }
+    }
+
+    #[test]
+    fn less_binds_tighter_than_greater() {
+        match body_expr("a > b < c") {
+            E::Binary { op: T::Gt, right, .. } => assert_matches!(*right.kind, E::Binary { op: T::Lt, .. }),
             other => panic!("{other:?}"),
         }
-        match body_expr("a < b > c")
-        {
-            E::Binary { op: T::Gt, left, .. } => assert!(matches!(*left.kind, E::Binary { op: T::Lt, .. })),
+
+        match body_expr("a < b > c") {
+            E::Binary { op: T::Gt, left, .. } => assert_matches!(*left.kind, E::Binary { op: T::Lt, .. }),
             other => panic!("{other:?}"),
         }
     }
 
     #[test]
-    fn autoexec_takes_an_order_only_before_a_name()
-    {
+    fn autoexec_takes_an_order_only_before_a_name() {
         let f = first_fn("autoexec (3) main() {}");
-        assert!(matches!(&f.mods[0], Modifier::Autoexec { order: Some(_) }));
+        assert_matches!(&f.mods[0], Modifier::Autoexec { order: Some(_) });
+
         let f = first_fn("autoexec (x) {}");
-        assert!(matches!(&f.mods[0], Modifier::Autoexec { order: None }));
+        assert_matches!(&f.mods[0], Modifier::Autoexec { order: None });
         assert_eq!(f.params.len(), 1);
     }
 
     #[test]
-    fn syntax_errors_sit_on_their_token()
-    {
+    fn syntax_errors_sit_on_their_token() {
         let lexed = lex("f()\n{\n    x = a -1;\n}\n");
         let e = parse(&lexed.tokens).unwrap_err();
         assert_eq!((e.pos.line, e.pos.col), (3, 11));
+
         let lexed = lex("f() { ; }");
         assert!(parse(&lexed.tokens).is_err());
+
         let lexed = lex("f() { {}; }");
         assert!(parse(&lexed.tokens).is_ok());
     }

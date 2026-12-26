@@ -183,20 +183,20 @@ prepro.gsc h1 dev 39 e6de5985441e4ae5 50 e98089b7a3c317d3 132 ba5519fc89ab21d5
 prepro.gsc h1 prod 39 e6de5985441e4ae5 50 e98089b7a3c317d3 4 4d25767f9dce13f5
 prepro.gsc h2 dev 39 825c4ad7e441f79a 50 64b0315f99d7157c 132 ba5519fc89ab21d5
 prepro.gsc h2 prod 39 825c4ad7e441f79a 50 64b0315f99d7157c 4 4d25767f9dce13f5
-switch.gsc iw5 dev 188 feba5aa58e1d8333 41 f7ad05ed85f45bae 372 6146028ee2976d9f
-switch.gsc iw5 prod 188 feba5aa58e1d8333 41 f7ad05ed85f45bae 4 4d25767f9dce13f5
-switch.gsc iw6 dev 196 a9bf0279af8f1610 41 41c4c93981bb7a4a 372 39bac2e838d7f633
-switch.gsc iw6 prod 196 a9bf0279af8f1610 41 41c4c93981bb7a4a 4 4d25767f9dce13f5
-switch.gsc iw7 dev 196 43ceaab2e0a9ebe6 43 301d0b2c82bd3052 372 39bac2e838d7f633
-switch.gsc iw7 prod 196 43ceaab2e0a9ebe6 43 301d0b2c82bd3052 4 4d25767f9dce13f5
-switch.gsc s1 dev 196 984d7e7a8fbcfc29 41 5f1e47251d3d6f7d 372 39bac2e838d7f633
-switch.gsc s1 prod 196 984d7e7a8fbcfc29 41 5f1e47251d3d6f7d 4 4d25767f9dce13f5
+switch.gsc iw5 dev 186 6f8a7bc34194febb 41 9666387271fc8720 364 2f40d09248132412
+switch.gsc iw5 prod 186 6f8a7bc34194febb 41 9666387271fc8720 4 4d25767f9dce13f5
+switch.gsc iw6 dev 194 280ce21e07b99b3c 41 652d1c2e3b7dcc38 364 a870487ab7cdea86
+switch.gsc iw6 prod 194 280ce21e07b99b3c 41 652d1c2e3b7dcc38 4 4d25767f9dce13f5
+switch.gsc iw7 dev 194 ba2f8c2b4782dfc2 43 d83d949574136950 364 a870487ab7cdea86
+switch.gsc iw7 prod 194 ba2f8c2b4782dfc2 43 d83d949574136950 4 4d25767f9dce13f5
+switch.gsc s1 dev 194 1245f5d7be0103f9 41 a8836588b143fbb7 364 a870487ab7cdea86
+switch.gsc s1 prod 194 1245f5d7be0103f9 41 a8836588b143fbb7 4 4d25767f9dce13f5
 switch.gsc s2 dev fail 0 0 couldn't resolve builtin function id for iprintln
 switch.gsc s2 prod fail 0 0 couldn't resolve builtin function id for iprintln
-switch.gsc h1 dev 196 7290c03bc2435f75 41 adb41e2c29d36989 372 39bac2e838d7f633
-switch.gsc h1 prod 196 7290c03bc2435f75 41 adb41e2c29d36989 4 4d25767f9dce13f5
-switch.gsc h2 dev 196 3918d1d783de510e 41 e4db25f7a789a9ec 372 39bac2e838d7f633
-switch.gsc h2 prod 196 3918d1d783de510e 41 e4db25f7a789a9ec 4 4d25767f9dce13f5
+switch.gsc h1 dev 194 d59c9fdef17cded5 41 dc4f52cff75e68c3 364 a870487ab7cdea86
+switch.gsc h1 prod 194 d59c9fdef17cded5 41 dc4f52cff75e68c3 4 4d25767f9dce13f5
+switch.gsc h2 dev 194 6aa9181c27da5eda 41 ea37fc35b00f5c32 364 a870487ab7cdea86
+switch.gsc h2 prod 194 6aa9181c27da5eda 41 ea37fc35b00f5c32 4 4d25767f9dce13f5
 threads.gsc iw5 dev 112 617f2bac78e56e58 146 08321f445b5eade2 428 98ea0a75c3a152b7
 threads.gsc iw5 prod 112 617f2bac78e56e58 146 08321f445b5eade2 4 4d25767f9dce13f5
 threads.gsc iw6 dev 114 ecc96a0d892717ff 146 acbc1b639ae43174 428 989d9a93408cc561
@@ -255,18 +255,32 @@ places.gsc h2 dev 2767 6753de39335b7070 2672 99b9bfec8e85ae33 12804 84cd123e1e50
 places.gsc h2 prod 2759 b8ddac6a3c6d1709 2672 c098289e81c657c3 4 4d25767f9dce13f5
 rules.gsc iw5 dev 599 1b69cfab2716f136 243 cf5eea347f490ab5 1844 7c0cd07e29f4d78a
 rules.gsc iw5 prod 582 958552709b145f64 217 6607d4cc0e41c4ae 4 4d25767f9dce13f5
-rules.gsc iw6 dev 599 0769c0358dcf751e 228 db0309c879260159 1844 7c0cd07e29f4d78a
-rules.gsc iw6 prod 582 ba77eabce177fdfe 202 f8e6fa2d0348cf7c 4 4d25767f9dce13f5
-rules.gsc iw7 dev 615 138e10b5c3436ebe 275 4130bc8ae7530ab6 1844 d8869b3e7002a93d
-rules.gsc iw7 prod 594 3e8184eaaac28013 245 b6f897a9d99e5f0d 4 4d25767f9dce13f5
-rules.gsc s1 dev 599 45349753bab13d88 228 dd5224c87b1c065c 1844 7c0cd07e29f4d78a
-rules.gsc s1 prod 582 668826a83dcfb331 202 fa0b872d04419b4d 4 4d25767f9dce13f5
-rules.gsc s2 dev 599 7fbc195422b179a2 247 8b0d3bbf1ddccd3f 1844 7c0cd07e29f4d78a
-rules.gsc s2 prod 582 ebc345a6cc345cfc 217 647a38cc0ceff657 4 4d25767f9dce13f5
-rules.gsc h1 dev 599 dff535c255ee5989 228 dd7aecc87b3eac48 1844 7c0cd07e29f4d78a
-rules.gsc h1 prod 582 6a0bdff3678a3ae8 202 f9e2bf2d041ef561 4 4d25767f9dce13f5
-rules.gsc h2 dev 599 8b4c452015bf0172 228 dd4ebec87b192333 1844 7c0cd07e29f4d78a
-rules.gsc h2 prod 582 e0b138915df97147 202 fa01552d0438f1d2 4 4d25767f9dce13f5
+rules.gsc iw6 dev 599 ab5e39885c474410 228 db0309c879260159 1844 7c0cd07e29f4d78a
+rules.gsc iw6 prod 582 3cb95f8b18c05e0c 202 f8e6fa2d0348cf7c 4 4d25767f9dce13f5
+rules.gsc iw7 dev 615 4a0b59ca7c8f2c08 275 4130bc8ae7530ab6 1844 d8869b3e7002a93d
+rules.gsc iw7 prod 594 810ec5817cb7cc8d 245 b6f897a9d99e5f0d 4 4d25767f9dce13f5
+rules.gsc s1 dev 599 edb184a0f8e749ca 228 dd5224c87b1c065c 1844 7c0cd07e29f4d78a
+rules.gsc s1 prod 582 4d9454d9a7d34157 202 fa0b872d04419b4d 4 4d25767f9dce13f5
+rules.gsc s2 dev 599 266d9f385505cb88 247 8b0d3bbf1ddccd3f 1844 7c0cd07e29f4d78a
+rules.gsc s2 prod 582 188a3f3a6e48bffa 217 647a38cc0ceff657 4 4d25767f9dce13f5
+rules.gsc h1 dev 599 7f52c6f315567897 228 dd7aecc87b3eac48 1844 7c0cd07e29f4d78a
+rules.gsc h1 prod 582 d8c19a737a60ecfa 202 f9e2bf2d041ef561 4 4d25767f9dce13f5
+rules.gsc h2 dev 599 8a4290a74853b8d0 228 dd4ebec87b192333 1844 7c0cd07e29f4d78a
+rules.gsc h2 prod 582 67662ff5f3fc38e1 202 fa01552d0438f1d2 4 4d25767f9dce13f5
+spelled.gsc iw5 dev 46 8bbc4196b3385f10 111 68b72ce371a42e14 196 5f6c9de56613a1e8
+spelled.gsc iw5 prod 46 8bbc4196b3385f10 111 68b72ce371a42e14 4 4d25767f9dce13f5
+spelled.gsc iw6 dev 64 afd14ad290987d74 111 bf075891749db5e6 196 2f344ae7bdedc584
+spelled.gsc iw6 prod 64 afd14ad290987d74 111 bf075891749db5e6 4 4d25767f9dce13f5
+spelled.gsc iw7 dev 64 afd14ad290987d74 115 4ec353bd36d33d18 196 2f344ae7bdedc584
+spelled.gsc iw7 prod 64 afd14ad290987d74 115 4ec353bd36d33d18 4 4d25767f9dce13f5
+spelled.gsc s1 dev 64 afd14ad290987d74 113 6a53d954c4025621 196 2f344ae7bdedc584
+spelled.gsc s1 prod 64 afd14ad290987d74 113 6a53d954c4025621 4 4d25767f9dce13f5
+spelled.gsc s2 dev 64 afd14ad290987d74 113 4c7c636f4882a679 196 2f344ae7bdedc584
+spelled.gsc s2 prod 64 afd14ad290987d74 113 4c7c636f4882a679 4 4d25767f9dce13f5
+spelled.gsc h1 dev 64 afd14ad290987d74 113 03d1b9c93d5e6fd5 196 2f344ae7bdedc584
+spelled.gsc h1 prod 64 afd14ad290987d74 113 03d1b9c93d5e6fd5 4 4d25767f9dce13f5
+spelled.gsc h2 dev 64 afd14ad290987d74 113 e2cee988cb78caec 196 2f344ae7bdedc584
+spelled.gsc h2 prod 64 afd14ad290987d74 113 e2cee988cb78caec 4 4d25767f9dce13f5
 threaded.gsc iw5 dev fail 5 18 builtin calls can't be threaded
 threaded.gsc iw5 prod fail 5 18 builtin calls can't be threaded
 threaded.gsc iw6 dev fail 5 18 builtin calls can't be threaded

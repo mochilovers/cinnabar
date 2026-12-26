@@ -1,165 +1,134 @@
 use crate::front::ast::{Bin, Mode};
+use crate::text::Text;
 
-pub struct Program
-{
+pub struct Program {
     pub decls: Vec<Decl>,
 }
 
-pub enum Decl
-{
-    UsingTree(String),
+pub enum Decl {
+    UsingTree(Text),
     Function(Function),
 }
 
-pub struct Function
-{
-    pub name: String,
-    pub params: Vec<String>,
+pub struct Function {
+    pub name: Text,
+    pub params: Vec<Text>,
     pub body: Vec<Stmt>,
 }
 
-pub struct Stmt
-{
+pub struct Stmt {
     pub at: u32,
     pub kind: S,
 }
 
-#[allow(clippy::large_enum_variant)]
-pub enum S
-{
+pub enum S {
     Empty,
     List(Vec<Stmt>),
     Comp(Vec<Stmt>),
     Expr(Expr),
-    Endon
-    {
-        obj: Expr,
-        event: Expr,
-    },
-    Notify
-    {
-        obj: Expr,
-        event: Expr,
-        args: Vec<Expr>,
-    },
+    Endon(Box<Event>),
+    Notify(Box<Event>),
     Wait(Expr),
-    Waittill
-    {
-        obj: Expr,
-        event: Expr,
-        args: Vec<Expr>,
-    },
-    Waittillmatch
-    {
-        obj: Expr,
-        event: Expr,
-        args: Vec<Expr>,
-    },
+    Waittill(Box<Event>),
+    Waittillmatch(Box<Event>),
     Waittillframeend,
     Waitframe,
-    If
-    {
+    If {
         test: Expr,
         body: Box<Stmt>,
     },
-    IfElse
-    {
+    IfElse {
         test: Expr,
         then: Box<Stmt>,
         other: Box<Stmt>,
     },
-    While
-    {
+    While {
         test: Expr,
         body: Box<Stmt>,
     },
-    DoWhile
-    {
+    DoWhile {
         test: Expr,
         body: Box<Stmt>,
     },
-    For
-    {
+    For {
         init: Box<Stmt>,
         test: Expr,
         iter: Box<Stmt>,
         body: Box<Stmt>,
     },
-    Foreach
-    {
-        container: Expr,
-        value: Expr,
-        index: Expr,
-        array: Expr,
-        key: Expr,
-        body: Box<Stmt>,
-        use_key: bool,
-    },
-    Switch
-    {
+    Foreach(Box<Foreach>),
+    Switch {
         test: Expr,
         body: Vec<Stmt>,
     },
-    Case
-    {
+    Case {
         value: Expr,
         body: Vec<Stmt>,
     },
-    Default
-    {
+    Default {
         body: Vec<Stmt>,
     },
     Break,
     Continue,
     Return(Expr),
-    Create(String),
-    Remove(String),
-    Clear(String),
+    Create(Text),
+    Remove(Text),
+    Clear(Text),
     Jmp(u32),
     JmpBack(u32),
-    JmpCond
-    {
+    JmpCond {
         test: Expr,
         to: u32,
     },
-    JmpSwitch
-    {
+    JmpSwitch {
         test: Expr,
         to: u32,
     },
-    JmpEndswitch(Vec<String>),
+    JmpEndswitch(Vec<Text>),
 }
 
-pub struct Expr
-{
+pub struct Event {
+    pub obj: Expr,
+    pub event: Expr,
+    pub args: Vec<Expr>,
+}
+
+pub struct Foreach {
+    pub container: Expr,
+    pub value: Expr,
+    pub index: Expr,
+    pub array: Expr,
+    pub key: Expr,
+    pub body: Box<Stmt>,
+    pub use_key: bool,
+}
+
+pub struct Expr {
     pub at: u32,
     pub kind: E,
 }
 
-pub struct Call
-{
+pub struct Call {
     pub at: u32,
     pub mode: Mode,
     pub kind: CallKind,
 }
 
-pub enum CallKind
-{
-    Function { path: String, name: String, args: Vec<Expr> },
+pub enum CallKind {
+    Function { path: Text, name: Text, args: Vec<Expr> },
     Pointer { func: Box<Expr>, args: Vec<Expr> },
 }
 
-pub enum E
-{
+pub enum E {
     Empty,
-    Integer(String),
-    Float(String),
-    Vector(Box<Expr>, Box<Expr>, Box<Expr>),
-    Str(String),
-    IStr(String),
-    Identifier(String),
+    Integer(Text),
+    Float(Text),
+    Vector(Box<[Expr; 3]>),
+    Str(Text),
+    IStr(Text),
+    Identifier(Text),
     Animtree,
-    Animation(String),
+    Animation(Text),
     Level,
     Anim,
     SelfKw,
@@ -169,10 +138,10 @@ pub enum E
     ThisThread,
     Paren(Box<Expr>),
     Size(Box<Expr>),
-    Field(Box<Expr>, String),
-    Array(Box<Expr>, Box<Expr>),
+    Field(Box<Expr>, Text),
+    Array(Box<[Expr; 2]>),
     Tuple { list: Vec<Expr>, temp: Box<Expr> },
-    Reference { path: String, name: String },
+    Reference { path: Text, name: Text },
     IsTrue(Box<Expr>),
     IsDefined(Box<Expr>),
     AddArray(Vec<Expr>),
@@ -180,36 +149,30 @@ pub enum E
     Method(Box<Expr>, Call),
     Complement(Box<Expr>),
     Not(Box<Expr>),
-    Binary(Bin, Box<Expr>, Box<Expr>),
-    Ternary(Box<Expr>, Box<Expr>, Box<Expr>),
-    Assign(Box<Expr>, Box<Expr>),
+    Binary(Bin, Box<[Expr; 2]>),
+    Ternary(Box<[Expr; 3]>),
+    Assign(Box<[Expr; 2]>),
     Increment(Box<Expr>),
     Decrement(Box<Expr>),
-    VarCreate { index: String, vars: Vec<String> },
-    VarAccess(String),
+    VarCreate { index: Text, vars: Vec<Text> },
+    VarAccess(Text),
 }
 
-impl Expr
-{
-    pub fn new(at: u32, kind: E) -> Expr
-    {
+impl Expr {
+    pub fn new(at: u32, kind: E) -> Expr {
         Expr { at, kind }
     }
 
-    pub fn precedence(&self) -> u8
-    {
-        match &self.kind
-        {
+    pub fn precedence(&self) -> u8 {
+        match &self.kind {
             E::Binary(op, ..) => precedence(*op),
             _ => 0,
         }
     }
 }
 
-pub fn precedence(op: Bin) -> u8
-{
-    match op
-    {
+pub fn precedence(op: Bin) -> u8 {
+    match op {
         Bin::Or => 1,
         Bin::And => 2,
         Bin::BitOr => 3,
@@ -223,23 +186,16 @@ pub fn precedence(op: Bin) -> u8
     }
 }
 
-impl Stmt
-{
-    pub fn new(at: u32, kind: S) -> Stmt
-    {
+impl Stmt {
+    pub fn new(at: u32, kind: S) -> Stmt {
         Stmt { at, kind }
     }
 
-    pub fn is_special(&self) -> bool
-    {
-        matches!(
-            self.kind,
-            S::If { .. } | S::IfElse { .. } | S::While { .. } | S::For { .. } | S::Foreach { .. } | S::Switch { .. }
-        )
+    pub fn is_special(&self) -> bool {
+        matches!(self.kind, S::If { .. } | S::IfElse { .. }) || self.is_special_noif()
     }
 
-    pub fn is_special_noif(&self) -> bool
-    {
-        matches!(self.kind, S::While { .. } | S::For { .. } | S::Foreach { .. } | S::Switch { .. })
+    pub fn is_special_noif(&self) -> bool {
+        matches!(self.kind, S::While { .. } | S::For { .. } | S::Foreach(_) | S::Switch { .. })
     }
 }

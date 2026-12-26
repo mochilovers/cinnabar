@@ -1,0 +1,5 @@
+main()
+{
+    x = "café éè"; mymod_print( x ); /* éé */ mymod_print( "ü", "Ã©" ); // é
+    self mymod_heal( "é" + x );
+}
