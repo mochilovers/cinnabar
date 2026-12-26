@@ -1,10 +1,15 @@
-use std::fmt::Write as _;
+use std::borrow::Cow;
+use std::fmt::{self, NumBuffer, Write};
+use std::rc::Rc;
 
-use super::ir::Text;
+use super::ir::{self, TEXT, Text};
+use crate::encoding::{text_of, write_encstr};
+use crate::jup::{self, hash, lexer};
+use crate::names::{Heard, Way};
+use crate::text::write_spaces;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum JumpKind
-{
+pub enum JumpKind {
     Goto,
     OnFalse,
     OnTrue,
@@ -15,43 +20,36 @@ pub enum JumpKind
     LessThan,
 }
 
-impl JumpKind
-{
-    pub fn conditional(self) -> bool
-    {
+impl JumpKind {
+    pub fn conditional(self) -> bool {
         !matches!(self, JumpKind::Goto | JumpKind::Dev | JumpKind::EndSwitch)
     }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Special
-{
+pub enum Special {
     None,
     Break,
     Continue,
 }
 
 #[derive(Clone, Debug)]
-pub struct Jump
-{
+pub struct Jump {
     pub kind: JumpKind,
-    pub cond: Option<Box<Node>>,
+    pub cond: Option<Rc<Node>>,
     pub target: i32,
     pub at: i32,
     pub special: Special,
 }
 
-impl Jump
-{
-    pub fn back(&self) -> bool
-    {
+impl Jump {
+    pub fn back(&self) -> bool {
         self.target <= self.at
     }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum CallKind
-{
+pub enum CallKind {
     Function,
     Pointer,
     Class,
@@ -64,43 +62,55 @@ pub const SELF_CALL: u8 = 4;
 pub const BUILTIN: u8 = 8;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum BlockKind
-{
+pub enum BlockKind {
     Default,
     Dev,
     Padding,
 }
 
 #[derive(Clone, Debug)]
-pub struct Stmt
-{
+pub struct Stmt {
     pub node: Node,
     pub loc: i32,
 }
 
+impl Stmt {
+    pub fn mark(word: &'static str, loc: i32) -> Stmt {
+        Stmt {
+            node: Node::Empty(word),
+            loc,
+        }
+    }
+}
+
 #[derive(Clone, Debug)]
-pub struct Block
-{
+pub struct Block {
     pub kind: BlockKind,
     pub stmts: Vec<Stmt>,
 }
 
-impl Block
-{
-    pub fn new(kind: BlockKind) -> Block
-    {
+impl Block {
+    pub fn new(kind: BlockKind) -> Block {
         Block { kind, stmts: Vec::new() }
     }
 
-    pub fn visible(&self) -> usize
-    {
-        self.stmts.iter().filter(|s| !matches!(s.node, Node::Empty(_))).count()
+    pub fn visible(&self) -> usize {
+        self.shown().count()
+    }
+
+    pub fn only(&self) -> Option<&Stmt> {
+        let mut shown = self.shown();
+
+        shown.next().filter(|_| shown.next().is_none())
+    }
+
+    fn shown(&self) -> impl Iterator<Item = &Stmt> {
+        self.stmts.iter().filter(|s| !matches!(s.node, Node::Empty(_)))
     }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum MultKind
-{
+pub enum MultKind {
     Statement,
     Waittill,
     FirstArray,
@@ -111,79 +121,68 @@ pub enum MultKind
 }
 
 #[derive(Clone, Debug)]
-pub enum Node
-{
+pub enum Node {
     Empty(&'static str),
     Undefined,
     SelfValue,
     Word(&'static str),
-    Int
-    {
+    Int {
         value: i64,
         boolish: bool,
     },
     Bool(bool),
     Float(f32),
-    Str
-    {
+    Str {
         text: Text,
         istr: bool,
     },
-    Hash
-    {
+    Hash {
         value: u64,
         prefix: &'static str,
         canon: bool,
     },
     Var(u64),
-    Vector(Box<Node>, Box<Node>, Box<Node>),
+    Vector(Rc<[Node]>),
     AnimTree(Option<Text>),
-    Anim
-    {
+    Anim {
         tree: Option<Text>,
         anim: Text,
     },
-    FuncRef
-    {
+    FuncRef {
         op: &'static str,
         func: u64,
         ns: u64,
         script: u64,
         path: bool,
+        prefix: &'static str,
     },
-    VarRef(Box<Node>),
-    Access(Box<Node>, Box<Node>),
-    SafeAccess(Box<Node>, Box<Node>),
-    Index(Box<Node>, Box<Node>),
+    VarRef(Rc<Node>),
+    Access(Rc<[Node; 2]>),
+    SafeAccess(Rc<[Node; 2]>),
+    Index(Rc<[Node; 2]>),
     Array(Vec<(Option<Node>, Node)>),
     Struct(Vec<(Node, Node)>),
-    Call
-    {
+    Call {
         kind: CallKind,
         flags: u8,
         operands: Vec<Node>,
     },
-    Ternary(Box<Node>, Box<Node>, Box<Node>),
-    Binary
-    {
+    Ternary(Rc<[Node; 3]>),
+    Binary {
         op: &'static str,
-        a: Box<Node>,
-        b: Box<Node>,
+        sides: Rc<[Node; 2]>,
         boolish: bool,
     },
-    Unary
-    {
+    Unary {
         op: &'static str,
-        operand: Box<Node>,
+        operand: Rc<Node>,
         boolish: bool,
     },
-    Delta
-    {
+    Delta {
         op: &'static str,
-        target: Box<Node>,
+        target: Rc<Node>,
     },
-    Mult
-    {
+    Mult {
         name: &'static str,
         caller: bool,
         args: Vec<Node>,
@@ -191,86 +190,73 @@ pub enum Node
         boolish: bool,
         bare: bool,
     },
-    IsDefined(Box<Node>),
-    IsFalse
-    {
-        value: Box<Node>,
+    IsDefined(Rc<Node>),
+    IsFalse {
+        value: Rc<Node>,
         not: bool,
     },
-    IsType
-    {
-        value: Box<Node>,
+    IsType {
+        value: Rc<Node>,
         kind: &'static str,
     },
-    Set
-    {
-        left: Box<Node>,
-        right: Box<Node>,
+    Set {
+        sides: Rc<[Node; 2]>,
         op: Option<&'static str>,
         cached: bool,
     },
-    WaittillSet
-    {
+    WaittillSet {
         names: Vec<Node>,
-        call: Box<Node>,
+        call: Rc<Node>,
     },
-    New
-    {
+    New {
         class: u64,
-        call: Option<Box<Node>>,
+        call: Option<Rc<Node>>,
     },
     Jump(Jump),
     End,
-    Return(Box<Node>),
+    Return(Rc<Node>),
     Block(Block),
-    If
-    {
-        cond: Box<Node>,
+    If {
+        cond: Rc<Node>,
         then: Block,
         otherwise: Option<Block>,
     },
-    While
-    {
-        cond: Option<Box<Node>>,
+    While {
+        cond: Option<Rc<Node>>,
         body: Block,
         at_start: bool,
         brk: i32,
         cont: i32,
     },
-    DoWhile
-    {
-        cond: Box<Node>,
+    DoWhile {
+        cond: Rc<Node>,
         body: Block,
         brk: i32,
         cont: i32,
     },
-    For
-    {
-        init: Box<Node>,
-        cond: Option<Box<Node>>,
-        step: Box<Node>,
+    For {
+        init: Rc<Node>,
+        cond: Option<Rc<Node>>,
+        step: Rc<Node>,
         body: Block,
         brk: i32,
         cont: i32,
     },
-    Foreach
-    {
+    Foreach {
         key: Option<u64>,
         value: u64,
-        array: Box<Node>,
+        array: Rc<Node>,
         body: Block,
         brk: i32,
         cont: i32,
     },
-    SwitchPre
-    {
-        value: Box<Node>,
+    SwitchPre {
+        value: Rc<Node>,
         cases: Vec<(Option<Node>, i32)>,
         end: i32,
     },
-    Switch
-    {
-        value: Box<Node>,
+    Switch {
+        value: Rc<Node>,
         cases: Vec<(Option<Node>, Block)>,
         brk: i32,
     },
@@ -296,10 +282,8 @@ pub const ACCESS: u8 = 16;
 pub const VALUE: u8 = 17;
 pub const INST: u8 = 0;
 
-pub fn rank(op: &str) -> u8
-{
-    match op
-    {
+pub fn rank(op: &str) -> u8 {
+    match op {
         "??" => COALESCE,
         "||" => OROR,
         "&&" => ANDAND,
@@ -315,12 +299,55 @@ pub fn rank(op: &str) -> u8
     }
 }
 
-impl Node
-{
-    pub fn prio(&self) -> u8
-    {
-        match self
-        {
+impl Node {
+    pub fn hash(value: u64, prefix: &'static str) -> Node {
+        Node::Hash {
+            value,
+            prefix,
+            canon: false,
+        }
+    }
+
+    pub fn set(left: Node, value: Node) -> Node {
+        Node::Set {
+            sides: Rc::new([left, value]),
+            op: None,
+            cached: false,
+        }
+    }
+
+    pub fn not(operand: Node) -> Node {
+        Node::Unary {
+            op: "!",
+            operand: Rc::new(operand),
+            boolish: true,
+        }
+    }
+
+    pub fn mult(name: &'static str, kind: MultKind, args: Vec<Node>) -> Node {
+        Node::Mult {
+            name,
+            caller: false,
+            args,
+            kind,
+            boolish: false,
+            bare: false,
+        }
+    }
+
+    pub fn on_caller(name: &'static str, kind: MultKind, args: Vec<Node>) -> Node {
+        Node::Mult {
+            name,
+            caller: true,
+            args,
+            kind,
+            boolish: false,
+            bare: false,
+        }
+    }
+
+    pub fn prio(&self) -> u8 {
+        match self {
             Node::Access(..) | Node::SafeAccess(..) | Node::Index(..) | Node::Call { .. } | Node::Array(_) | Node::Struct(_) => ACCESS,
             Node::IsFalse { .. } | Node::IsType { .. } => UNARY,
             Node::Ternary(..) => TERNARY,
@@ -332,10 +359,8 @@ impl Node
         }
     }
 
-    pub fn boolish(&self, strict: bool) -> bool
-    {
-        match self
-        {
+    pub fn boolish(&self, strict: bool) -> bool {
+        match self {
             Node::Int { value, boolish } => *boolish && (!strict || *value == 0 || *value == 1),
             Node::Bool(_) => true,
             Node::Binary { boolish, .. } | Node::Unary { boolish, .. } | Node::Mult { boolish, .. } => *boolish,
@@ -344,53 +369,46 @@ impl Node
         }
     }
 
-    pub fn into_bool(self) -> Node
-    {
-        match self
-        {
+    pub fn into_bool(self) -> Node {
+        match self {
             Node::Int { value, boolish: true } => Node::Bool(value != 0),
             other => other,
         }
     }
 
-    pub fn int(&self) -> Option<i64>
-    {
-        match self
-        {
+    pub fn int(&self) -> Option<i64> {
+        match self {
             Node::Int { value, .. } => Some(*value),
             _ => None,
         }
     }
 
-    pub fn var(&self) -> Option<u64>
-    {
-        match self
-        {
+    pub fn var(&self) -> Option<u64> {
+        match self {
             Node::Var(v) => Some(*v),
             _ => None,
         }
     }
 
-    pub fn jump(&self) -> Option<&Jump>
-    {
-        match self
-        {
+    pub fn jump(&self) -> Option<&Jump> {
+        match self {
             Node::Jump(j) => Some(j),
             _ => None,
         }
     }
 
-    pub fn jump_mut(&mut self) -> Option<&mut Jump>
-    {
-        match self
-        {
+    pub fn jump_mut(&mut self) -> Option<&mut Jump> {
+        match self {
             Node::Jump(j) => Some(j),
             _ => None,
         }
     }
 
-    pub fn is_block_kind(&self) -> bool
-    {
+    fn is_dev(&self) -> bool {
+        matches!(self, Node::Block(block) if block.kind == BlockKind::Dev)
+    }
+
+    pub fn is_block_kind(&self) -> bool {
         matches!(
             self,
             Node::Block(_)
@@ -405,24 +423,18 @@ impl Node
     }
 
     #[inline]
-    pub fn visit_blocks_mut(&mut self, mut f: impl FnMut(&mut Block))
-    {
-        match self
-        {
+    pub fn visit_blocks_mut(&mut self, mut f: impl FnMut(&mut Block)) {
+        match self {
             Node::Block(b) => f(b),
-            Node::If { then, otherwise, .. } =>
-            {
+            Node::If { then, otherwise, .. } => {
                 f(then);
-                if let Some(e) = otherwise
-                {
+                if let Some(e) = otherwise {
                     f(e);
                 }
             }
             Node::While { body, .. } | Node::DoWhile { body, .. } | Node::For { body, .. } | Node::Foreach { body, .. } => f(body),
-            Node::Switch { cases, .. } =>
-            {
-                for (_, b) in cases
-                {
+            Node::Switch { cases, .. } => {
+                for (_, b) in cases {
                     f(b);
                 }
             }
@@ -431,24 +443,18 @@ impl Node
     }
 
     #[inline]
-    pub fn visit_blocks(&self, mut f: impl FnMut(&Block))
-    {
-        match self
-        {
+    pub fn visit_blocks(&self, mut f: impl FnMut(&Block)) {
+        match self {
             Node::Block(b) => f(b),
-            Node::If { then, otherwise, .. } =>
-            {
+            Node::If { then, otherwise, .. } => {
                 f(then);
-                if let Some(e) = otherwise
-                {
+                if let Some(e) = otherwise {
                     f(e);
                 }
             }
             Node::While { body, .. } | Node::DoWhile { body, .. } | Node::For { body, .. } | Node::Foreach { body, .. } => f(body),
-            Node::Switch { cases, .. } =>
-            {
-                for (_, b) in cases
-                {
+            Node::Switch { cases, .. } => {
+                for (_, b) in cases {
                     f(b);
                 }
             }
@@ -457,107 +463,78 @@ impl Node
     }
 
     #[inline]
-    pub fn visit_children_mut(&mut self, mut f: impl FnMut(&mut Node))
-    {
-        match self
-        {
-            Node::Vector(a, b, c) | Node::Ternary(a, b, c) =>
-            {
-                f(a);
-                f(b);
-                f(c);
+    pub fn visit_children_mut(&mut self, mut f: impl FnMut(&mut Node)) {
+        match self {
+            Node::Vector(parts) => Rc::make_mut(parts).iter_mut().for_each(f),
+            Node::Ternary(parts) => Rc::make_mut(parts).iter_mut().for_each(f),
+            Node::VarRef(a) | Node::Unary { operand: a, .. } | Node::Delta { target: a, .. } | Node::IsDefined(a) | Node::Return(a) => {
+                f(Rc::make_mut(a))
             }
-            Node::VarRef(a) | Node::Unary { operand: a, .. } | Node::Delta { target: a, .. } | Node::IsDefined(a) | Node::Return(a) => f(a),
-            Node::Access(a, b) | Node::SafeAccess(a, b) | Node::Index(a, b) | Node::Binary { a, b, .. } =>
-            {
-                f(a);
-                f(b);
+            Node::Access(sides) | Node::SafeAccess(sides) | Node::Index(sides) | Node::Binary { sides, .. } | Node::Set { sides, .. } => {
+                Rc::make_mut(sides).iter_mut().for_each(f)
             }
-            Node::IsFalse { value, .. } | Node::IsType { value, .. } => f(value),
-            Node::Set { left, right, .. } =>
-            {
-                f(left);
-                f(right);
-            }
-            Node::Array(items) =>
-            {
-                for (k, v) in items
-                {
-                    if let Some(k) = k
-                    {
+            Node::IsFalse { value, .. } | Node::IsType { value, .. } => f(Rc::make_mut(value)),
+            Node::Array(items) => {
+                for (k, v) in items {
+                    if let Some(k) = k {
                         f(k);
                     }
+
                     f(v);
                 }
             }
-            Node::Struct(items) =>
-            {
-                for (k, v) in items
-                {
+            Node::Struct(items) => {
+                for (k, v) in items {
                     f(k);
                     f(v);
                 }
             }
-            Node::Call { operands, .. } =>
-            {
-                for o in operands
-                {
+            Node::Call { operands, .. } => {
+                for o in operands {
                     f(o);
                 }
             }
-            Node::Mult { args, .. } =>
-            {
-                for a in args
-                {
+            Node::Mult { args, .. } => {
+                for a in args {
                     f(a);
                 }
             }
-            Node::WaittillSet { names, call } =>
-            {
-                for n in names
-                {
+            Node::WaittillSet { names, call } => {
+                for n in names {
                     f(n);
                 }
-                f(call);
+
+                f(Rc::make_mut(call));
             }
-            Node::New { call: Some(c), .. } => f(c),
-            Node::Jump(j) =>
-            {
-                if let Some(c) = &mut j.cond
-                {
-                    f(c);
+            Node::New { call: Some(c), .. } => f(Rc::make_mut(c)),
+            Node::Jump(j) => {
+                if let Some(c) = &mut j.cond {
+                    f(Rc::make_mut(c));
                 }
             }
-            Node::If { cond, .. } | Node::DoWhile { cond, .. } => f(cond),
-            Node::While { cond: Some(c), .. } => f(c),
-            Node::For { init, cond, step, .. } =>
-            {
-                f(init);
-                f(step);
-                if let Some(c) = cond
-                {
-                    f(c);
+            Node::If { cond, .. } | Node::DoWhile { cond, .. } => f(Rc::make_mut(cond)),
+            Node::While { cond: Some(c), .. } => f(Rc::make_mut(c)),
+            Node::For { init, cond, step, .. } => {
+                f(Rc::make_mut(init));
+                f(Rc::make_mut(step));
+
+                if let Some(c) = cond {
+                    f(Rc::make_mut(c));
                 }
             }
-            Node::Foreach { array, .. } => f(array),
-            Node::Switch { value, cases, .. } =>
-            {
-                f(value);
-                for (v, _) in cases
-                {
-                    if let Some(v) = v
-                    {
+            Node::Foreach { array, .. } => f(Rc::make_mut(array)),
+            Node::Switch { value, cases, .. } => {
+                f(Rc::make_mut(value));
+                for (v, _) in cases {
+                    if let Some(v) = v {
                         f(v);
                     }
                 }
             }
-            Node::SwitchPre { value, cases, .. } =>
-            {
-                f(value);
-                for (v, _) in cases
-                {
-                    if let Some(v) = v
-                    {
+            Node::SwitchPre { value, cases, .. } => {
+                f(Rc::make_mut(value));
+                for (v, _) in cases {
+                    if let Some(v) = v {
                         f(v);
                     }
                 }
@@ -566,10 +543,8 @@ impl Node
         }
     }
 
-    pub fn same(&self, other: &Node) -> bool
-    {
-        match (self, other)
-        {
+    pub fn same(&self, other: &Node) -> bool {
+        match (self, other) {
             (Node::SelfValue, Node::SelfValue) | (Node::Undefined, Node::Undefined) => true,
             (Node::Var(a), Node::Var(b)) => a == b,
             (Node::Word(a), Node::Word(b)) => a == b,
@@ -577,10 +552,12 @@ impl Node
             (Node::Float(a), Node::Float(b)) => a.to_bits() == b.to_bits(),
             (Node::Str { text: a, istr: x }, Node::Str { text: b, istr: y }) => a == b && x == y,
             (Node::Hash { value: a, prefix: p, .. }, Node::Hash { value: b, prefix: q, .. }) => a == b && p == q,
-            (Node::Vector(a, b, c), Node::Vector(x, y, z)) => a.same(x) && b.same(y) && c.same(z),
-            (Node::Ternary(a, b, c), Node::Ternary(x, y, z)) => a.same(x) && b.same(y) && c.same(z),
-            (Node::Access(a, b), Node::Access(x, y)) | (Node::Index(a, b), Node::Index(x, y)) => a.same(x) && b.same(y),
-            (Node::Binary { op: o, a, b, .. }, Node::Binary { op: p, a: x, b: y, .. }) => o == p && a.same(x) && b.same(y),
+            (Node::Vector(a), Node::Vector(b)) => a.len() == b.len() && a.iter().zip(&**b).all(|(a, b)| a.same(b)),
+            (Node::Ternary(a), Node::Ternary(b)) => a.iter().zip(&**b).all(|(a, b)| a.same(b)),
+            (Node::Access(a), Node::Access(b)) | (Node::Index(a), Node::Index(b)) => a.iter().zip(&**b).all(|(a, b)| a.same(b)),
+            (Node::Binary { op: o, sides: a, .. }, Node::Binary { op: p, sides: b, .. }) => {
+                o == p && a.iter().zip(&**b).all(|(a, b)| a.same(b))
+            }
             (Node::Unary { op: o, operand: a, .. }, Node::Unary { op: p, operand: b, .. }) => o == p && a.same(b),
             (Node::Delta { op: o, target: a }, Node::Delta { op: p, target: b }) => o == p && a.same(b),
             (
@@ -590,6 +567,7 @@ impl Node
                     ns,
                     script,
                     path,
+                    prefix,
                 },
                 Node::FuncRef {
                     op: o,
@@ -597,8 +575,9 @@ impl Node
                     ns: n,
                     script: s,
                     path: p,
+                    prefix: r,
                 },
-            ) => op == o && func == f && ns == n && script == s && path == p,
+            ) => op == o && func == f && ns == n && script == s && path == p && prefix == r,
             (
                 Node::Call { kind, flags, operands },
                 Node::Call {
@@ -613,269 +592,319 @@ impl Node
     }
 }
 
-#[derive(Default)]
-pub struct Names
-{
-    pub known: Vec<(u64, &'static str)>,
+#[derive(Clone, Copy)]
+pub struct Names<'a> {
+    pub vm: ir::Vm,
+    pub temps: &'a [(u64, &'static str)],
+    pub paths: &'a [(u64, &'a str)],
+    pub known: Heard<'a>,
 }
 
-impl Names
-{
+const DIRECTIVES: &[&str] = &[
+    "animtree",
+    "constexpr",
+    "define",
+    "else",
+    "endif",
+    "endregion",
+    "error",
+    "file",
+    "if",
+    "include",
+    "insert",
+    "namespace",
+    "precache",
+    "region",
+    "static_assert",
+    "undef",
+    "using",
+    "warning",
+];
+
+fn plain_path(stem: &str) -> bool {
+    let plain = |part: &str| !part.is_empty() && part.bytes().all(|b| b == b'_' || b.is_ascii_alphanumeric());
+
+    stem.contains(['/', '\\']) && stem.split(['/', '\\']).all(plain) && !stem.starts_with(|c: char| c.is_ascii_digit())
+}
+
+impl<'a> Names<'a> {
+    pub fn of(vm: ir::Vm, known: Heard<'a>) -> Names<'a> {
+        Names {
+            vm,
+            temps: &[],
+            paths: &[],
+            known,
+        }
+    }
+
+    fn unnamed(&self) -> Names<'a> {
+        Names {
+            known: Heard::default(),
+            ..*self
+        }
+    }
+
     // hashutils::ExtractTmp
-    pub fn tmp(&self, kind: &str, value: u64) -> String
-    {
+    pub fn tmp(&self, kind: &str, value: u64) -> String {
         let mut s = String::new();
         self.write_tmp(&mut s, kind, value);
+
         s
     }
 
     #[inline]
-    pub fn write_tmp(&self, out: &mut String, kind: &str, value: u64)
-    {
-        if value == 0
-        {
-            return;
+    pub fn write_tmp(&self, out: &mut String, kind: &str, value: u64) {
+        let _ = self.put_tmp(out, kind, value);
+    }
+
+    #[inline]
+    fn put_tmp(&self, out: &mut impl Write, kind: &str, value: u64) -> fmt::Result {
+        if value == 0 {
+            return match kind {
+                "function" | "var" => write!(out, "{kind}_0"),
+                _ => Ok(()),
+            };
         }
+
         if kind == "var"
-            && let Some((_, name)) = self.known.iter().find(|(hash, _)| *hash == value)
+            && let Some((_, name)) = self.temps.iter().find(|(hash, _)| *hash == value)
         {
-            out.push_str(name);
+            return out.write_str(name);
+        }
+
+        if kind == "script"
+            && let Some((stem, end)) = self.path_parts(value)
+        {
+            for (i, part) in stem.split('/').enumerate() {
+                if i > 0 {
+                    out.write_char('\\')?;
+                }
+
+                out.write_str(part)?;
+            }
+
+            return out.write_str(end);
+        }
+
+        if let Some(name) = self.word(kind, value) {
+            return out.write_str(name);
+        }
+
+        write!(out, "{kind}_{value:x}")
+    }
+
+    pub fn shown<'b>(&'b self, kind: &'b str, value: u64) -> impl fmt::Display + use<'a, 'b> {
+        fmt::from_fn(move |f| match value {
+            0 => write!(f, "{kind}_0"),
+            _ => self.put_tmp(f, kind, value),
+        })
+    }
+
+    fn word(&self, kind: &str, value: u64) -> Option<&'a str> {
+        let name = self.known.find(self.vm.field_way(), value)?;
+        let fits = match kind {
+            "function" => jup::names::callable(self.vm, name),
+            "var" => !matches!(name, "self" | "size") && lexer::plain_word(name),
+            "namespace" => !name.eq_ignore_ascii_case("compiler") && lexer::plain_word(name),
+            _ => lexer::plain_word(name),
+        };
+
+        fits.then_some(name)
+    }
+
+    fn key(&self, value: u64) -> Option<&'a str> {
+        self.word("var", value)
+            .filter(|name| !DIRECTIVES.iter().any(|word| name.starts_with(word)))
+    }
+
+    pub fn path(&self, value: u64) -> Option<String> {
+        self.path_parts(value)
+            .map(|(stem, end)| format!("{}{end}", stem.replace('/', "\\")))
+    }
+
+    fn path_parts(&self, value: u64) -> Option<(&'a str, &'static str)> {
+        let name = self.known.find(self.vm.path_way(), value)?;
+        let (stem, end) = match name.strip_suffix(".gsc") {
+            Some(stem) => (stem, ""),
+            None => (name.strip_suffix(".csc")?, ".csc"),
+        };
+
+        plain_path(stem).then_some((stem, end))
+    }
+
+    pub fn file(&self, script: u64, value: u64) -> Option<String> {
+        let stem = self.known.find(self.vm.field_way(), value).filter(|stem| plain_path(stem));
+        let own = self.path_parts(script).map(|(stem, _)| stem);
+        let own = own.filter(|stem| self.vm.field_way().hash(stem) == value);
+
+        stem.or(own).map(|stem| stem.replace('/', "\\"))
+    }
+
+    fn write_hash(&self, out: &mut String, prefix: &str, value: u64) {
+        if prefix == TEXT
+            && let Some(text) = self.known.find(Way::Text, value).filter(|text| jup::names::shown_as_text(text))
+        {
+            write_quote(out, text.as_bytes());
+
             return;
         }
-        out.push_str(kind);
-        out.push('_');
-        write_hex_u64(out, value);
-    }
-}
 
-#[inline]
-pub(crate) fn write_hex_u64(out: &mut String, mut value: u64)
-{
-    const HEX: &[u8; 16] = b"0123456789abcdef";
-    let mut buf = [0u8; 16];
-    let mut i = 16;
-    loop
-    {
-        i -= 1;
-        buf[i] = HEX[(value & 0xF) as usize];
-        value >>= 4;
-        if value == 0
-        {
-            break;
+        for (prefix, way) in self.vm.hash_ways(prefix) {
+            let name = self.known.find(*way, value);
+            if let Some(name) = name.filter(|name| name.is_ascii() && hash::pattern(name.as_bytes()).is_none()) {
+                out.push_str(prefix);
+                out.push('"');
+                out.push_str(&name.replace('\\', "/"));
+                out.push('"');
+
+                return;
+            }
         }
+
+        out.push_str(prefix);
+        out.push('"');
+        self.unnamed().write_tmp(out, "hash", value);
+        out.push('"');
     }
-    out.push_str(unsafe { std::str::from_utf8_unchecked(&buf[i..]) });
 }
 
 #[inline]
-fn write_hex_i32_8(out: &mut String, value: i32)
-{
-    const HEX: &[u8; 16] = b"0123456789abcdef";
-    let mut v = value as u32;
-    let mut buf = [0u8; 8];
-    for i in (0..8).rev()
-    {
-        buf[i] = HEX[(v & 0xF) as usize];
-        v >>= 4;
-    }
-    out.push_str(unsafe { std::str::from_utf8_unchecked(&buf) });
+pub(crate) fn write_hex_u64(out: &mut String, value: u64) {
+    let _ = write!(out, "{value:x}");
 }
 
 #[inline]
-pub(crate) fn write_i64(out: &mut String, value: i64)
-{
-    let mut buf = [0u8; 20];
-    let mut i = 20;
-    let neg = value < 0;
-    let mut v = value.unsigned_abs();
-    loop
-    {
-        i -= 1;
-        buf[i] = b'0' + (v % 10) as u8;
-        v /= 10;
-        if v == 0
-        {
-            break;
-        }
-    }
-    if neg
-    {
-        i -= 1;
-        buf[i] = b'-';
-    }
-    out.push_str(unsafe { std::str::from_utf8_unchecked(&buf[i..]) });
+fn write_hex_i32_8(out: &mut String, value: i32) {
+    let _ = write!(out, "{value:08x}");
 }
-
-const SPACES: &str = "                                                                ";
 
 #[inline]
-fn write_pad(out: &mut String, n: usize)
-{
-    let mut rem = n * 4;
-    while rem >= SPACES.len()
-    {
-        out.push_str(SPACES);
-        rem -= SPACES.len();
-    }
-    if rem > 0
-    {
-        out.push_str(&SPACES[..rem]);
-    }
+pub(crate) fn write_i64(out: &mut String, value: i64) {
+    out.push_str(value.format_into(&mut NumBuffer::new()));
 }
 
-pub struct Printer<'a>
-{
-    pub names: &'a Names,
+pub struct Printer<'a> {
+    pub names: &'a Names<'a>,
     pub out: &'a mut String,
     pub padding: usize,
     pub labels: &'a std::collections::BTreeSet<i32>,
     pub written: std::collections::BTreeSet<i32>,
+    pub dev_end: Option<i32>,
 }
 
-pub fn quote(text: &[u8]) -> String
-{
-    let mut out = String::with_capacity(text.len() + 2);
-    write_quote(&mut out, text);
-    out
-}
-
-pub fn write_quote(out: &mut String, text: &[u8])
-{
-    out.push('"');
-    let write_escaped = |out: &mut String, s: &str| {
-        let bytes = s.as_bytes();
-        let mut start = 0;
-        for (i, &b) in bytes.iter().enumerate()
-        {
-            let esc = match b
-            {
-                b'\\' => "\\\\",
-                b'"' => "\\\"",
-                b'\n' => "\\n",
-                b'\t' => "\\t",
-                b'\r' => "\\r",
-                8 => "\\b",
-                _ => continue,
-            };
-            if start < i
-            {
-                out.push_str(&s[start..i]);
-            }
-            out.push_str(esc);
-            start = i + 1;
-        }
-        if start < s.len()
-        {
-            out.push_str(&s[start..]);
-        }
-    };
-    match std::str::from_utf8(text)
-    {
-        Ok(s) => write_escaped(out, s),
-        Err(_) =>
-        {
-            let lossy = String::from_utf8_lossy(text);
-            write_escaped(out, &lossy);
-        }
+fn shown(bytes: &[u8]) -> Cow<'_, str> {
+    match str::from_utf8(bytes) {
+        Ok(text) if text.is_ascii() => text.into(),
+        _ => text_of(bytes).into(),
     }
+}
+
+pub fn write_quote(out: &mut String, text: &[u8]) {
+    out.push('"');
+
+    let text = shown(text);
+    let mut start = 0;
+    for (i, b) in text.bytes().enumerate() {
+        let esc = match b {
+            b'\\' => "\\\\",
+            b'"' => "\\\"",
+            b'\n' => "\\n",
+            b'\t' => "\\t",
+            b'\r' => "\\r",
+            8 => "\\b",
+            _ => continue,
+        };
+
+        out.push_str(&text[start..i]);
+        out.push_str(esc);
+        start = i + 1;
+    }
+
+    out.push_str(&text[start..]);
     out.push('"');
 }
 
 #[inline]
-fn write_float(out: &mut String, v: f32)
-{
+fn write_float(out: &mut String, v: f32) {
     let start = out.len();
     let _ = write!(out, "{v:?}");
-    if !out[start..].contains(['.', 'e', 'N', 'i'])
-    {
+    if !out[start..].contains(['.', 'e', 'N', 'i']) {
         out.push_str(".0");
     }
 }
 
-impl Printer<'_>
-{
-    fn write_text(&mut self, text: &Text)
-    {
-        match text
-        {
-            Text::Plain(bytes) => write_quote(self.out, bytes),
-            Text::Encrypted(bytes) =>
-            {
-                const HEX: &[u8; 16] = b"0123456789ABCDEF";
-                self.out.push_str("\"_encstr_");
-                for &b in bytes
-                {
-                    self.out.push(HEX[(b >> 4) as usize] as char);
-                    self.out.push(HEX[(b & 0xF) as usize] as char);
-                }
-                self.out.push('"');
-            }
-            Text::Dev(stand_in) => write_quote(self.out, stand_in),
+pub fn write_text(out: &mut String, text: &Text) {
+    match text {
+        Text::Plain(bytes) | Text::Dev(bytes) => write_quote(out, bytes),
+        Text::Encrypted(bytes) => {
+            out.push('"');
+            let _ = write_encstr(out, bytes);
+            out.push('"');
         }
     }
+}
 
-    fn write_word_text(&mut self, text: &Text)
-    {
-        match text
-        {
-            Text::Plain(bytes) | Text::Dev(bytes) => match std::str::from_utf8(bytes)
-            {
-                Ok(s) => self.out.push_str(s),
-                Err(_) => self.out.push_str(&String::from_utf8_lossy(bytes)),
-            },
-            Text::Encrypted(bytes) =>
-            {
-                const HEX: &[u8; 16] = b"0123456789ABCDEF";
-                self.out.push_str("_encstr_");
-                for &b in bytes
-                {
-                    self.out.push(HEX[(b >> 4) as usize] as char);
-                    self.out.push(HEX[(b & 0xF) as usize] as char);
-                }
+impl Printer<'_> {
+    fn write_word_text(&mut self, text: &Text) {
+        match text {
+            Text::Plain(bytes) | Text::Dev(bytes) => self.out.push_str(&shown(bytes)),
+            Text::Encrypted(bytes) => {
+                let _ = write_encstr(self.out, bytes);
             }
         }
     }
 
-    fn write_operand(&mut self, n: &Node, min: u8)
-    {
-        if n.prio() < min
-        {
+    fn write_operand(&mut self, n: &Node, min: u8) {
+        if n.prio() < min {
             self.out.push_str("( ");
             self.write_expr(n);
             self.out.push_str(" )");
-        }
-        else
-        {
+        } else {
             self.write_expr(n);
         }
     }
 
-    fn write_args(&mut self, args: &[Node])
-    {
-        if args.is_empty()
-        {
+    fn write_base(&mut self, n: &Node) {
+        let caller = match n {
+            Node::Call { flags, operands, .. } if flags & SELF_CALL != 0 => operands.first(),
+            Node::Mult { caller: true, args, .. } => args.first(),
+            _ => None,
+        };
+
+        let place = matches!(
+            caller,
+            Some(Node::SelfValue | Node::Word(_) | Node::Var(_) | Node::Access(_) | Node::SafeAccess(_) | Node::Index(_))
+        );
+
+        self.write_operand(n, if place { u8::MAX } else { ACCESS });
+    }
+
+    fn write_args(&mut self, args: &[Node]) {
+        if args.is_empty() {
             self.out.push_str("()");
+
             return;
         }
+
         self.out.push_str("( ");
-        for (i, a) in args.iter().enumerate()
-        {
-            if i > 0
-            {
-                self.out.push_str(", ");
-            }
-            self.write_operand(a, TERNARY);
-        }
+        self.write_list(args, TERNARY);
         self.out.push_str(" )");
     }
 
-    pub fn write_expr(&mut self, n: &Node)
-    {
+    fn write_list(&mut self, items: &[Node], min: u8) {
+        for (i, item) in items.iter().enumerate() {
+            if i > 0 {
+                self.out.push_str(", ");
+            }
+
+            self.write_operand(item, min);
+        }
+    }
+
+    pub fn write_expr(&mut self, n: &Node) {
         let names = self.names;
-        match n
-        {
-            Node::Empty(what) =>
-            {
+        match n {
+            Node::Empty(what) => {
                 self.out.push_str("/* ");
                 self.out.push_str(what);
                 self.out.push_str(" */");
@@ -886,54 +915,37 @@ impl Printer<'_>
             Node::Int { value, .. } => write_i64(self.out, *value),
             Node::Bool(b) => self.out.push_str(if *b { "true" } else { "false" }),
             Node::Float(v) => write_float(self.out, *v),
-            Node::Str { text, istr } =>
-            {
-                if *istr
-                {
+            Node::Str { text, istr } => {
+                if *istr {
                     self.out.push('&');
                 }
-                self.write_text(text);
+
+                write_text(self.out, text);
             }
             Node::Hash {
                 value,
                 prefix,
                 canon: true,
-            } =>
-            {
+            } => {
                 self.out.push_str(prefix);
-                names.write_tmp(self.out, "var", *value);
+                match names.key(*value) {
+                    Some(name) => self.out.push_str(name),
+                    None => names.unnamed().write_tmp(self.out, "var", *value),
+                }
             }
-            Node::Hash { value, prefix, .. } =>
-            {
-                self.out.push_str(prefix);
-                self.out.push('"');
-                names.write_tmp(self.out, "hash", *value);
-                self.out.push('"');
-            }
+            Node::Hash { value, prefix, .. } => names.write_hash(self.out, prefix, *value),
             Node::Var(v) => names.write_tmp(self.out, "var", *v),
-            Node::Vector(x, y, z) =>
-            {
-                self.out.push_str("( ");
-                self.write_operand(x, TERNARY);
-                self.out.push_str(", ");
-                self.write_operand(y, TERNARY);
-                self.out.push_str(", ");
-                self.write_operand(z, TERNARY);
-                self.out.push_str(" )");
-            }
+            Node::Vector(parts) => self.write_args(parts),
             Node::AnimTree(None) => self.out.push_str("#animtree"),
-            Node::AnimTree(Some(tree)) =>
-            {
+            Node::AnimTree(Some(tree)) => {
                 self.out.push('$');
                 self.write_word_text(tree);
             }
-            Node::Anim { tree: None, anim } =>
-            {
+            Node::Anim { tree: None, anim } => {
                 self.out.push('%');
                 self.write_word_text(anim);
             }
-            Node::Anim { tree: Some(tree), anim } =>
-            {
+            Node::Anim { tree: Some(tree), anim } => {
                 self.out.push('%');
                 self.write_word_text(tree);
                 self.out.push_str("::");
@@ -945,116 +957,117 @@ impl Printer<'_>
                 ns,
                 script,
                 path,
-            } =>
-            {
+                prefix,
+            } => {
                 self.out.push_str(op);
-                if *ns != 0
-                {
-                    names.write_tmp(self.out, "namespace", *ns);
-                    if *script != 0
-                    {
+                self.out.push_str(prefix);
+                if *ns != 0 {
+                    let written = names.paths.iter().find(|(hash, _)| *path && hash == ns);
+                    match (path, written) {
+                        (_, Some((_, path))) => self.out.push_str(path),
+                        (true, None) => {
+                            self.out.push_str("namespace_");
+                            write_hex_u64(self.out, *ns);
+                            self.out.push('\\');
+                        }
+                        (false, None) => names.write_tmp(self.out, "namespace", *ns),
+                    }
+
+                    if *script != 0 {
                         self.out.push('<');
                         names.write_tmp(self.out, "script", *script);
                         self.out.push('>');
                     }
-                    if *path
-                    {
-                        self.out.push('\\');
-                    }
+
                     self.out.push_str("::");
                 }
-                names.write_tmp(self.out, "function", *func);
+
+                match names.word("builtin", *func).filter(|_| !prefix.is_empty()) {
+                    Some(name) => self.out.push_str(name),
+                    None => names.write_tmp(self.out, "function", *func),
+                }
             }
-            Node::VarRef(v) =>
-            {
+            Node::VarRef(v) => {
                 self.out.push('&');
                 self.write_expr(v);
             }
-            Node::Access(a, b) =>
-            {
-                self.write_operand(a, ACCESS);
-                self.out.push('.');
-                self.write_field(b);
+            Node::Access(parts) | Node::SafeAccess(parts) => {
+                self.write_base(&parts[0]);
+                self.out.push_str(if matches!(n, Node::Access(_)) { "." } else { "?." });
+                self.write_field(&parts[1]);
             }
-            Node::SafeAccess(a, b) =>
-            {
-                self.write_operand(a, ACCESS);
-                self.out.push_str("?.");
-                self.write_field(b);
-            }
-            Node::IsFalse { value, not } =>
-            {
+            Node::IsFalse { value, not } => {
                 self.write_operand(value, ACCESS);
                 self.out.push_str(if *not { " is not false" } else { " is false" });
             }
-            Node::IsType { value, kind } =>
-            {
+            Node::IsType { value, kind } => {
                 self.write_operand(value, ACCESS);
                 self.out.push_str(" is ");
                 self.out.push_str(kind);
             }
-            Node::Index(a, b) =>
-            {
-                self.write_operand(a, ACCESS);
+            Node::Index(parts) => {
+                let [a, b] = &**parts;
+                self.write_base(a);
                 self.out.push_str("[ ");
                 self.write_expr(b);
                 self.out.push_str(" ]");
             }
-            Node::Array(items) =>
-            {
-                if items.is_empty()
-                {
+            Node::Array(items) => {
+                if items.is_empty() {
                     self.out.push_str("[]");
+
                     return;
                 }
+
+                let mut in_order = true;
                 self.out.push_str("[ ");
-                for (i, (k, v)) in items.iter().enumerate()
-                {
-                    if i > 0
-                    {
+                for (i, (k, v)) in items.iter().enumerate() {
+                    if i > 0 {
                         self.out.push_str(", ");
                     }
-                    let implied = k.as_ref().is_none_or(|k| k.int() == Some(i as i64));
-                    if !implied && let Some(k) = k
-                    {
+
+                    in_order &= k.as_ref().is_none_or(|k| k.int() == Some(i as i64));
+                    if !in_order && let Some(k) = k {
                         self.write_operand(k, TERNARY);
                         self.out.push(':');
                     }
+
                     self.write_operand(v, TERNARY);
                 }
+
                 self.out.push_str(" ]");
             }
-            Node::Struct(items) =>
-            {
-                if items.is_empty()
-                {
+            Node::Struct(items) => {
+                if items.is_empty() {
                     self.out.push_str("{}");
+
                     return;
                 }
+
                 self.out.push_str("{ ");
-                for (i, (k, v)) in items.iter().enumerate()
-                {
-                    if i > 0
-                    {
+                for (i, (k, v)) in items.iter().enumerate() {
+                    if i > 0 {
                         self.out.push_str(", ");
                     }
+
                     self.write_expr(k);
                     self.out.push(':');
                     self.write_operand(v, TERNARY);
                 }
+
                 self.out.push_str(" }");
             }
             Node::Call { kind, flags, operands } => self.write_call(*kind, *flags, operands),
-            Node::Ternary(c, a, b) =>
-            {
+            Node::Ternary(parts) => {
+                let [c, a, b] = &**parts;
                 self.write_operand(c, COALESCE);
                 self.out.push_str(" ? ");
                 self.write_operand(a, TERNARY);
                 self.out.push_str(" : ");
                 self.write_operand(b, TERNARY);
             }
-            Node::Binary { op, a, b, .. } =>
-            {
+            Node::Binary { op, sides, .. } => {
+                let [a, b] = &**sides;
                 let r = rank(op);
                 self.write_operand(a, r);
                 self.out.push(' ');
@@ -1062,102 +1075,78 @@ impl Printer<'_>
                 self.out.push(' ');
                 self.write_operand(b, r + 1);
             }
-            Node::Unary { op, operand, .. } =>
-            {
+            Node::Unary { op, operand, .. } => {
                 self.out.push_str(op);
                 self.write_operand(operand, ACCESS);
             }
-            Node::Delta { op, target } =>
-            {
+            Node::Delta { op, target } => {
                 self.write_operand(target, ACCESS);
                 self.out.push_str(op);
             }
             Node::Mult {
                 name, caller, args, bare, ..
-            } =>
-            {
-                let rest = match (*caller, args.split_first())
-                {
-                    (true, Some((c, rest))) =>
-                    {
-                        self.write_operand(c, ACCESS);
+            } => {
+                let rest = match (*caller, args.split_first()) {
+                    (true, Some((c, rest))) => {
+                        self.write_base(c);
                         self.out.push(' ');
+
                         rest
                     }
                     _ => &args[..],
                 };
+
                 self.out.push_str(name);
-                match (*bare, rest.is_empty())
-                {
+                match (*bare, rest.is_empty()) {
                     (true, true) => {}
-                    (true, false) =>
-                    {
+                    (true, false) => {
                         self.out.push(' ');
-                        for (i, a) in rest.iter().enumerate()
-                        {
-                            if i > 0
-                            {
-                                self.out.push_str(", ");
-                            }
-                            self.write_operand(a, TERNARY);
-                        }
+                        self.write_list(rest, TERNARY);
                     }
                     (false, _) => self.write_args(rest),
                 }
             }
-            Node::IsDefined(a) =>
-            {
+            Node::IsDefined(a) => {
                 self.out.push_str("isdefined( ");
                 self.write_expr(a);
                 self.out.push_str(" )");
             }
-            Node::Set { left, right, op, .. } =>
-            {
+            Node::Set { sides, op, .. } => {
+                let [left, right] = &**sides;
                 self.write_expr(left);
-                match op
-                {
-                    Some(o) =>
-                    {
+
+                match op {
+                    Some(o) => {
                         self.out.push(' ');
                         self.out.push_str(o);
                         self.out.push_str("= ");
                     }
                     None => self.out.push_str(" = "),
                 }
+
                 self.write_operand(right, SET);
             }
-            Node::WaittillSet { names: vars, call } =>
-            {
-                for (i, v) in vars.iter().enumerate()
-                {
-                    if i > 0
-                    {
-                        self.out.push_str(", ");
-                    }
-                    self.write_expr(v);
-                }
+            Node::WaittillSet { names: vars, call } => {
+                self.write_list(vars, INST);
                 self.out.push_str(" = ");
                 self.write_expr(call);
             }
-            Node::New { class, call } =>
-            {
+            Node::New { class, call } => {
                 self.out.push_str("new ");
                 names.write_tmp(self.out, "class", *class);
-                match call
-                {
+
+                match call {
                     Some(c) => self.write_expr(c),
                     None => self.out.push_str("()"),
                 }
             }
             Node::Jump(j) => self.write_jump(j),
             Node::End => self.out.push_str("return"),
-            Node::Return(v) =>
-            {
+            Node::Return(v) => {
                 self.out.push_str("return ");
                 self.write_expr(v);
             }
-            Node::Comment(c) =>
-            {
+            Node::Comment(c) => {
                 self.out.push_str("// ");
                 self.out.push_str(c);
             }
@@ -1172,14 +1161,11 @@ impl Printer<'_>
         }
     }
 
-    fn write_field(&mut self, n: &Node)
-    {
-        match n
-        {
+    fn write_field(&mut self, n: &Node) {
+        match n {
             Node::Var(v) => self.names.write_tmp(self.out, "var", *v),
             Node::Word(w) => self.out.push_str(w),
-            other =>
-            {
+            other => {
                 self.out.push_str("( ");
                 self.write_expr(other);
                 self.out.push_str(" )");
@@ -1187,228 +1173,206 @@ impl Printer<'_>
         }
     }
 
-    fn write_call(&mut self, kind: CallKind, flags: u8, operands: &[Node])
-    {
+    fn write_call(&mut self, kind: CallKind, flags: u8, operands: &[Node]) {
         let mut start = 0;
-        if flags & SELF_CALL != 0 && !operands.is_empty()
-        {
-            self.write_operand(&operands[0], ACCESS);
+        if flags & SELF_CALL != 0 && !operands.is_empty() {
+            self.write_base(&operands[0]);
             self.out.push(' ');
             start = 1;
         }
-        if flags & CHILDTHREAD != 0
-        {
+
+        if flags & CHILDTHREAD != 0 {
             self.out.push_str("childthread ");
-        }
-        else if flags & THREAD != 0
-        {
+        } else if flags & THREAD != 0 {
             self.out.push_str("thread ");
-        }
-        else if flags & BUILTIN != 0
-        {
+        } else if flags & BUILTIN != 0 {
             self.out.push_str("builtin ");
         }
-        match kind
-        {
-            CallKind::Class if operands.len() >= start + 2 =>
-            {
+
+        match kind {
+            CallKind::Class if operands.len() >= start + 2 => {
                 self.out.push_str("[[ ");
                 self.write_expr(&operands[start]);
                 self.out.push_str(" ]]->");
                 self.write_method(&operands[start + 1]);
                 start += 2;
             }
-            CallKind::Pointer if operands.len() > start =>
-            {
+            CallKind::Pointer if operands.len() > start => {
                 self.out.push_str("[[ ");
                 self.write_expr(&operands[start]);
                 self.out.push_str(" ]]");
                 start += 1;
             }
-            CallKind::Function if operands.len() > start =>
-            {
+            CallKind::Function if operands.len() > start => {
                 self.write_expr(&operands[start]);
                 start += 1;
             }
             _ => {}
         }
+
         self.write_args(&operands[start.min(operands.len())..]);
     }
 
-    fn write_method(&mut self, n: &Node)
-    {
-        match n
-        {
+    fn write_method(&mut self, n: &Node) {
+        match n {
             Node::Var(v) => self.names.write_tmp(self.out, "function", *v),
             other => self.write_expr(other),
         }
     }
 
-    fn write_jump(&mut self, j: &Jump)
-    {
-        if let (Some(c), true) = (&j.cond, j.kind.conditional())
-        {
-            let mut cond = String::new();
-            let mut tmp_p = Printer {
-                names: self.names,
-                out: &mut cond,
-                padding: 0,
-                labels: self.labels,
-                written: std::collections::BTreeSet::new(),
-            };
-            tmp_p.write_expr(c);
-            let word = match (j.special, j.kind)
-            {
-                (Special::Break, _) => "break".to_string(),
-                (Special::Continue, _) => "continue".to_string(),
-                (_, JumpKind::Dev) => format!("jumpdev LOC_{:08x}", j.target),
-                (_, JumpKind::EndSwitch) => format!("endswitch LOC_{:08x}", j.target),
-                _ => format!("goto LOC_{:08x}", j.target),
-            };
-            self.out.push_str(&format!("jump{:?}( {cond} ) {word}", j.kind).to_lowercase());
+    fn write_jump(&mut self, j: &Jump) {
+        if let (Some(c), true) = (&j.cond, j.kind.conditional()) {
+            let start = self.out.len();
+            let _ = write!(self.out, "jump{:?}( ", j.kind);
+            self.write_expr(c);
+            self.out.push_str(" ) ");
+            self.write_target(j);
+            let lowered = self.out.split_off(start).to_lowercase();
+            self.out.push_str(&lowered);
+
             return;
         }
-        match (j.special, j.kind)
-        {
-            (Special::Break, _) => self.out.push_str("break"),
-            (Special::Continue, _) => self.out.push_str("continue"),
-            (_, JumpKind::Dev) =>
-            {
-                self.out.push_str("jumpdev LOC_");
-                write_hex_i32_8(self.out, j.target);
-            }
-            (_, JumpKind::EndSwitch) =>
-            {
-                self.out.push_str("endswitch LOC_");
-                write_hex_i32_8(self.out, j.target);
-            }
-            _ =>
-            {
-                self.out.push_str("goto LOC_");
-                write_hex_i32_8(self.out, j.target);
-            }
-        }
+
+        self.write_target(j);
+    }
+
+    fn write_target(&mut self, j: &Jump) {
+        let word = match (j.special, j.kind) {
+            (Special::Break, _) => return self.out.push_str("break"),
+            (Special::Continue, _) => return self.out.push_str("continue"),
+            (_, JumpKind::Dev) => "jumpdev LOC_",
+            (_, JumpKind::EndSwitch) => "endswitch LOC_",
+            _ => "goto LOC_",
+        };
+
+        self.out.push_str(word);
+        write_hex_i32_8(self.out, j.target);
     }
 
     #[inline]
-    fn indent(&mut self)
-    {
-        write_pad(self.out, self.padding);
+    fn indent(&mut self) {
+        write_spaces(self.out, self.padding * 4);
     }
 
-    fn line(&mut self, text: &str)
-    {
+    fn line(&mut self, text: &str) {
         self.indent();
         self.out.push_str(text);
         self.out.push('\n');
     }
 
-    fn label(&mut self, loc: i32)
-    {
-        if self.labels.contains(&loc) && self.written.insert(loc)
-        {
-            write_pad(self.out, self.padding.saturating_sub(1));
-            self.out.push_str("LOC_");
-            write_hex_i32_8(self.out, loc);
-            self.out.push_str(":\n");
+    fn head(&mut self, words: &str, n: &Node) {
+        self.indent();
+        self.out.push_str(words);
+        self.write_expr(n);
+        self.out.push_str(" )\n");
+    }
+
+    fn label(&mut self, loc: i32) -> bool {
+        if self.dev_end == Some(loc) || !self.labels.contains(&loc) || !self.written.insert(loc) {
+            return false;
         }
+
+        write_spaces(self.out, self.padding.saturating_sub(1) * 4);
+        self.out.push_str("LOC_");
+        write_hex_i32_8(self.out, loc);
+        self.out.push_str(":\n");
+
+        true
     }
 
     // ASMContextNodeBlock::Dump
-    pub fn block(&mut self, block: &Block, braces: bool)
-    {
+    pub fn block(&mut self, block: &Block, braces: bool) {
         self.block_with_kind(block, block.kind, braces);
     }
 
-    fn block_with_kind(&mut self, block: &Block, kind: BlockKind, braces: bool)
-    {
-        match (kind, braces)
-        {
+    fn block_with_kind(&mut self, block: &Block, kind: BlockKind, braces: bool) {
+        let around = self.dev_end;
+        if kind == BlockKind::Dev {
+            let end = block.stmts.last();
+            self.dev_end = end
+                .filter(|stmt| matches!(stmt.node, Node::Empty("emptypos_enddev")))
+                .map(|stmt| stmt.loc);
+        }
+
+        match (kind, braces) {
             (BlockKind::Dev, _) => self.line("/#"),
             (BlockKind::Default, true) => self.line("{"),
             _ => {}
         }
-        if kind != BlockKind::Padding || braces
-        {
+
+        if kind != BlockKind::Padding || braces {
             self.padding += 1;
         }
+
         let mut last: Option<bool> = None;
         let count = block.stmts.len();
         let has_any_labels = !self.labels.is_empty();
-        for (i, stmt) in block.stmts.iter().enumerate()
-        {
-            let visible = !matches!(stmt.node, Node::Empty(_)) && !(matches!(stmt.node, Node::End) && i + 1 == count);
-            if visible
-            {
+        let shown = |i: usize, stmt: &Stmt| !matches!(stmt.node, Node::Empty(_)) && !(matches!(stmt.node, Node::End) && i + 1 == count);
+
+        let last_kept = match has_any_labels {
+            true => (0..count).rfind(|&i| shown(i, &block.stmts[i]) && !block.stmts[i].node.is_dev()),
+            false => None,
+        };
+
+        for (i, stmt) in block.stmts.iter().enumerate() {
+            let visible = shown(i, stmt);
+            if visible {
                 let is_block = stmt.node.is_block_kind();
                 if let Some(was_block) = last
                     && (is_block || was_block)
                 {
                     self.out.push('\n');
                 }
+
                 last = Some(is_block);
             }
-            if has_any_labels
-            {
-                let wants_label = self.labels.contains(&stmt.loc) && !self.written.contains(&stmt.loc);
-                if wants_label && !visible
-                {
-                    self.label(stmt.loc);
+
+            if has_any_labels && self.label(stmt.loc) {
+                let alone = stmt.node.is_dev() && last_kept.is_none_or(|kept| kept < i);
+                if alone || !visible {
                     self.line("{}");
-                    continue;
                 }
-                self.label(stmt.loc);
+
+                if alone {
+                    self.out.push('\n');
+                }
             }
-            if !visible
-            {
+
+            if !visible {
                 continue;
             }
+
             self.statement(&stmt.node);
         }
-        if kind != BlockKind::Padding || braces
-        {
+
+        if kind != BlockKind::Padding || braces {
             self.padding -= 1;
         }
-        match (kind, braces)
-        {
+
+        self.dev_end = around;
+        match (kind, braces) {
             (BlockKind::Dev, _) => self.line("#/"),
             (BlockKind::Default, true) => self.line("}"),
             _ => {}
         }
     }
 
-    fn statement(&mut self, node: &Node)
-    {
-        match node
-        {
+    fn statement(&mut self, node: &Node) {
+        match node {
             Node::Block(b) => self.block(b, true),
-            Node::If { cond, then, otherwise } =>
-            {
-                self.indent();
-                self.out.push_str("if ( ");
-                self.write_expr(cond);
-                self.out.push_str(" )\n");
+            Node::If { cond, then, otherwise } => {
+                self.head("if ( ", cond);
                 self.body_padded(then);
+
                 let mut rest = otherwise.as_ref();
-                while let Some(e) = rest
-                {
-                    let only = (e.visible() == 1)
-                        .then(|| e.stmts.iter().find(|s| !matches!(s.node, Node::Empty(_))))
-                        .flatten();
-                    match only.map(|s| &s.node)
-                    {
-                        Some(Node::If { cond, then, otherwise })
-                            if !self.labels.contains(&only.map(|s| s.loc).unwrap_or(i32::MIN)) && !has_label(e, self.labels) =>
-                        {
-                            self.indent();
-                            self.out.push_str("else if ( ");
-                            self.write_expr(cond);
-                            self.out.push_str(" )\n");
+                while let Some(e) = rest {
+                    match e.only().map(|s| &s.node) {
+                        Some(Node::If { cond, then, otherwise }) if !has_label(e, self.labels) => {
+                            self.head("else if ( ", cond);
                             self.body_padded(then);
                             rest = otherwise.as_ref();
                         }
-                        _ =>
-                        {
+                        _ => {
                             self.line("else");
                             self.body_padded(e);
                             rest = None;
@@ -1416,24 +1380,18 @@ impl Printer<'_>
                     }
                 }
             }
-            Node::While { cond, body, at_start, .. } =>
-            {
-                match (cond, at_start)
-                {
-                    (Some(c), _) =>
-                    {
-                        self.indent();
-                        self.out.push_str("while ( ");
-                        self.write_expr(c);
-                        self.out.push_str(" )\n");
+            Node::While { cond, body, at_start, .. } => {
+                match (cond, at_start) {
+                    (Some(c), _) => {
+                        self.head("while ( ", c);
                     }
                     (None, true) => self.line("while ( true )"),
                     (None, false) => self.line("for ( ;; )"),
                 }
+
                 self.body_padded(body);
             }
-            Node::DoWhile { cond, body, .. } =>
-            {
+            Node::DoWhile { cond, body, .. } => {
                 self.line("do");
                 self.body_padded(body);
                 self.indent();
@@ -1443,16 +1401,16 @@ impl Printer<'_>
             }
             Node::For {
                 init, cond, step, body, ..
-            } =>
-            {
+            } => {
                 self.indent();
                 self.out.push_str("for ( ");
                 self.write_expr(init);
                 self.out.push_str("; ");
-                if let Some(c) = cond
-                {
+
+                if let Some(c) = cond {
                     self.write_expr(c);
                 }
+
                 self.out.push_str("; ");
                 self.write_expr(step);
                 self.out.push_str(" )\n");
@@ -1460,68 +1418,59 @@ impl Printer<'_>
             }
             Node::Foreach {
                 key, value, array, body, ..
-            } =>
-            {
+            } => {
                 self.indent();
                 self.out.push_str("foreach ( ");
-                if let Some(k) = key
-                {
+
+                if let Some(k) = key {
                     self.names.write_tmp(self.out, "var", *k);
                     self.out.push_str(", ");
                 }
+
                 self.names.write_tmp(self.out, "var", *value);
                 self.out.push_str(" in ");
                 self.write_expr(array);
                 self.out.push_str(" )\n");
                 self.body_padded(body);
             }
-            Node::Switch { value, cases, .. } =>
-            {
-                self.indent();
-                self.out.push_str("switch ( ");
-                self.write_expr(value);
-                self.out.push_str(" )\n");
+            Node::Switch { value, cases, .. } => {
+                self.head("switch ( ", value);
                 self.line("{");
                 self.padding += 1;
-                for (value, block) in cases
-                {
+
+                for (value, block) in cases {
                     self.indent();
-                    match value
-                    {
-                        Some(v) =>
-                        {
+                    match value {
+                        Some(v) => {
                             self.out.push_str("case ");
                             self.write_expr(v);
                             self.out.push_str(":\n");
                         }
                         None => self.out.push_str("default:\n"),
                     }
-                    if block.visible() > 0 || has_label(block, self.labels)
-                    {
+
+                    if block.visible() > 0 || has_label(block, self.labels) {
                         self.padding += 1;
                         self.block_with_kind(block, BlockKind::Padding, false);
                         self.padding -= 1;
                     }
                 }
+
                 self.padding -= 1;
                 self.line("}");
             }
-            Node::SwitchPre { value, cases, end } =>
-            {
+            Node::SwitchPre { value, cases, end } => {
                 self.indent();
                 self.out.push_str("// switchpre( ");
                 self.write_expr(value);
                 let _ = writeln!(self.out, " ), {} cases, end LOC_{end:08x}", cases.len());
             }
-            Node::Comment(c) =>
-            {
+            Node::Comment(_) => {
                 self.indent();
-                self.out.push_str("// ");
-                self.out.push_str(c);
+                self.write_expr(node);
                 self.out.push('\n');
             }
-            other =>
-            {
+            other => {
                 self.indent();
                 self.write_expr(other);
                 self.out.push_str(";\n");
@@ -1529,8 +1478,7 @@ impl Printer<'_>
         }
     }
 
-    fn body_padded(&mut self, block: &Block)
-    {
+    fn body_padded(&mut self, block: &Block) {
         self.line("{");
         self.padding += 1;
         self.block_with_kind(block, BlockKind::Padding, false);
@@ -1539,7 +1487,6 @@ impl Printer<'_>
     }
 }
 
-pub fn has_label(block: &Block, labels: &std::collections::BTreeSet<i32>) -> bool
-{
+pub fn has_label(block: &Block, labels: &std::collections::BTreeSet<i32>) -> bool {
     block.stmts.iter().any(|s| labels.contains(&s.loc))
 }

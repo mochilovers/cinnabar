@@ -1,8 +1,7 @@
 pub use crate::acts::opcode::Op;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Operand
-{
+pub enum Operand {
     None,
     U8,
     U16,
@@ -21,13 +20,11 @@ pub enum Operand
     Bytes(u8),
 }
 
-impl Op
-{
-    pub fn operand(self) -> Operand
-    {
+impl Op {
+    pub fn operand(self) -> Operand {
         use Op::*;
-        match self
-        {
+
+        match self {
             EvalLocalVariableCached
             | EvalLocalVariableRefCached
             | SetLocalVariableCached
@@ -54,6 +51,7 @@ impl Op
             | IwGetLocalizedHash
             | T10GetScrHash
             | SatGetOmnVarHash
+            | IwRegisterVariable
             | IwEvalLevelFieldVariable
             | IwEvalLevelFieldVariableRef
             | IwEvalAnimFieldVar
@@ -63,7 +61,9 @@ impl Op
             | IwSetLevelFieldVariable
             | IwSetAnimFieldVar
             | IwSetSelfFieldVar => Operand::U64,
-            Jump | JumpOnFalse | JumpOnTrue | JumpOnFalseExpr | JumpOnTrueExpr | JumpOnDefinedExpr | DevblockBegin => Operand::Jump,
+            Jump | JumpOnFalse | JumpOnTrue | JumpOnDefined | JumpOnFalseExpr | JumpOnTrueExpr | JumpOnDefinedExpr | DevblockBegin => {
+                Operand::Jump
+            }
             GetVector => Operand::Vector,
             ScriptFunctionCall | ScriptMethodCall | GetResolveFunction => Operand::Far,
             ScriptThreadCall | ScriptThreadCallEndOn | ScriptMethodThreadCall | ScriptMethodThreadCallEndOn => Operand::FarParams,
@@ -87,10 +87,8 @@ impl Op
         }
     }
 
-    pub fn operand_without_counts(self) -> Operand
-    {
-        match self.operand()
-        {
+    pub fn operand_without_counts(self) -> Operand {
+        match self.operand() {
             Operand::FarParams => Operand::Far,
             Operand::Builtin => Operand::U16,
             Operand::Params if self != Op::EndOn => Operand::None,
@@ -100,57 +98,57 @@ impl Op
 }
 
 pub const CASE: usize = 12;
+pub const CASE_DEFAULT: u8 = 0;
+pub const CASE_INT: u8 = 1;
+pub const CASE_TEXT: u8 = 2;
+pub const CASE_HASH: u8 = 4;
+pub const CASE_TAG: u8 = 5;
+pub const CASE_ASSET: u8 = 6;
+pub const CASE_DVAR: u8 = 7;
+pub const NO_CASE: u64 = 0xddef_deff_deff_deff;
 
-const fn build_op_map(pairs: &[(Op, u8)]) -> [Option<u8>; Op::COUNT]
-{
+const fn build_op_map(pairs: &[(Op, u8)]) -> [Option<u8>; Op::COUNT] {
     let mut map = [None; Op::COUNT];
     let mut i = 0;
-    while i < pairs.len()
-    {
+    while i < pairs.len() {
         let (op, b) = pairs[i];
         map[op as usize] = Some(b);
         i += 1;
     }
+
     map
 }
 
-pub struct Table
-{
+pub struct Table {
     byte: [Option<u8>; Op::COUNT],
     op: [Option<Op>; 256],
 }
 
 include!(concat!(env!("OUT_DIR"), "/jup_opcode_gen.rs"));
 
-impl Table
-{
+impl Table {
     #[inline]
-    pub fn byte(&self, op: Op) -> Option<u8>
-    {
+    pub fn byte(&self, op: Op) -> Option<u8> {
         self.byte[op as usize]
     }
 
     #[inline]
-    pub fn has(&self, op: Op) -> bool
-    {
+    pub fn has(&self, op: Op) -> bool {
         self.byte[op as usize].is_some()
     }
 
     #[inline]
-    pub fn op(&self, byte: u8) -> Option<Op>
-    {
+    pub fn op(&self, byte: u8) -> Option<Op> {
         self.op[byte as usize]
     }
 }
 
 #[cfg(test)]
-mod tests
-{
+mod tests {
     use super::*;
 
     #[test]
-    fn bytes_are_acts_8b_ones()
-    {
+    fn bytes_are_acts_8b_ones() {
         let t = table();
         assert_eq!(t.byte(Op::CheckClearParams), Some(0x39));
         assert_eq!(t.byte(Op::SafeCreateLocalVariables), Some(0x4d));
@@ -167,6 +165,7 @@ mod tests
         assert_eq!(t.byte(Op::DevblockBegin), Some(0x75));
         assert_eq!(t.byte(Op::BoolNot), Some(0x1a));
         assert_eq!(t.op(0x53), Some(Op::BoolNot));
+
         for op in [
             Op::GetSignedByte,
             Op::GetShort,
@@ -175,8 +174,7 @@ mod tests
             Op::SuperEqual,
             Op::CastCanon,
             Op::IwRegisterVariable,
-        ]
-        {
+        ] {
             assert!(!t.has(op), "{op:?}");
         }
     }

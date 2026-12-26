@@ -1,34 +1,31 @@
-#![allow(dead_code)]
+#![expect(dead_code)]
 
 use crate::fault::Pos;
+use crate::text::Text;
 
 #[derive(Default, Debug)]
-pub struct Program
-{
+pub struct Program {
     pub includes: Vec<Include>,
     pub decls: Vec<Decl>,
 }
 
 #[derive(Debug)]
-pub struct Include
-{
+pub struct Include {
     pub pos: Pos,
-    pub path: String,
+    pub path: Text,
 }
 
 #[derive(Debug)]
-pub enum Decl
-{
+pub enum Decl {
     DevBegin(Pos, u8),
     DevEnd(Pos),
-    UsingTree { pos: Pos, name: String },
+    UsingTree { pos: Pos, name: Text },
     Constant { pos: Pos, name: Name, value: Expr },
     Function(Function),
 }
 
 #[derive(Debug)]
-pub struct Function
-{
+pub struct Function {
     pub pos: Pos,
     pub name: Name,
     pub params: Vec<Name>,
@@ -36,109 +33,68 @@ pub struct Function
 }
 
 #[derive(Clone, Debug)]
-pub struct Name
-{
+pub struct Name {
     pub pos: Pos,
-    pub value: String,
+    pub value: Text,
 }
 
 #[derive(Debug)]
-pub struct Block
-{
+pub struct Block {
     pub pos: Pos,
     pub list: Vec<Stmt>,
 }
 
 #[derive(Debug)]
-pub struct Stmt
-{
+pub struct Stmt {
     pub pos: Pos,
     pub kind: S,
 }
 
 #[derive(Debug)]
-#[allow(clippy::large_enum_variant)]
-pub enum S
-{
+pub enum S {
     Comp(Block),
     Dev(Block, u8),
     Expr(Expr),
-    Endon
-    {
-        obj: Expr,
-        event: Expr,
-    },
-    Notify
-    {
-        obj: Expr,
-        event: Expr,
-        args: Vec<Expr>,
-    },
+    Endon(Box<Event>),
+    Notify(Box<Event>),
     Wait(Expr),
-    Waittill
-    {
-        obj: Expr,
-        event: Expr,
-        args: Vec<Expr>,
-    },
-    Waittillmatch
-    {
-        obj: Expr,
-        event: Expr,
-        args: Vec<Expr>,
-    },
+    Waittill(Box<Event>),
+    Waittillmatch(Box<Event>),
     Waittillframeend,
     Waitframe,
-    If
-    {
+    If {
         test: Expr,
         body: Box<Stmt>,
     },
-    IfElse
-    {
+    IfElse {
         test: Expr,
         then: Box<Stmt>,
         other: Box<Stmt>,
     },
-    While
-    {
+    While {
         test: Expr,
         body: Box<Stmt>,
     },
-    DoWhile
-    {
+    DoWhile {
         test: Expr,
         body: Box<Stmt>,
     },
-    For
-    {
+    For {
         init: Box<Stmt>,
         test: Expr,
         iter: Box<Stmt>,
         body: Box<Stmt>,
     },
-    Foreach
-    {
-        container: Expr,
-        value: Expr,
-        index: Expr,
-        array: Expr,
-        key: Expr,
-        body: Box<Stmt>,
-        use_key: bool,
-    },
-    Switch
-    {
+    Foreach(Box<Foreach>),
+    Switch {
         test: Expr,
         body: Block,
     },
-    Case
-    {
+    Case {
         value: Expr,
         body: Block,
     },
-    Default
-    {
+    Default {
         body: Block,
     },
     Break,
@@ -153,16 +109,32 @@ pub enum S
 }
 
 #[derive(Debug)]
-pub struct Expr
-{
+pub struct Event {
+    pub obj: Expr,
+    pub event: Expr,
+    pub args: Vec<Expr>,
+}
+
+#[derive(Debug)]
+pub struct Foreach {
+    pub container: Expr,
+    pub value: Expr,
+    pub index: Expr,
+    pub array: Expr,
+    pub key: Expr,
+    pub body: Box<Stmt>,
+    pub use_key: bool,
+}
+
+#[derive(Debug)]
+pub struct Expr {
     pub pos: Pos,
     pub kind: E,
     pub depth: u16,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Bin
-{
+pub enum Bin {
     Eq,
     Ne,
     Le,
@@ -184,8 +156,7 @@ pub enum Bin
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Assign
-{
+pub enum Assign {
     Set,
     Add,
     Sub,
@@ -200,8 +171,7 @@ pub enum Assign
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Mode
-{
+pub enum Mode {
     Normal,
     Thread,
     ChildThread,
@@ -209,34 +179,31 @@ pub enum Mode
 }
 
 #[derive(Debug)]
-pub struct Call
-{
+pub struct Call {
     pub pos: Pos,
     pub mode: Mode,
     pub kind: CallKind,
 }
 
 #[derive(Debug)]
-pub enum CallKind
-{
-    Function { path: String, name: Name, args: Vec<Expr> },
+pub enum CallKind {
+    Function { path: Text, name: Name, args: Vec<Expr> },
     Pointer { func: Box<Expr>, args: Vec<Expr> },
 }
 
 #[derive(Debug)]
-pub enum E
-{
+pub enum E {
     Empty,
     True,
     False,
-    Integer(String),
-    Float(String),
-    Vector(Box<Expr>, Box<Expr>, Box<Expr>),
-    Str(String),
-    IStr(String),
-    Identifier(String),
+    Integer(Text),
+    Float(Text),
+    Vector(Box<[Expr; 3]>),
+    Str(Text),
+    IStr(Text),
+    Identifier(Text),
     Animtree,
-    Animation(String),
+    Animation(Text),
     Level,
     Anim,
     SelfKw,
@@ -247,9 +214,9 @@ pub enum E
     Paren(Box<Expr>),
     Size(Box<Expr>),
     Field(Box<Expr>, Name),
-    Array(Box<Expr>, Box<Expr>),
+    Array(Box<[Expr; 2]>),
     Tuple { list: Vec<Expr>, temp: Box<Expr> },
-    Reference { path: String, name: Name },
+    Reference { path: Text, name: Name },
     IsTrue(Box<Expr>),
     IsDefined(Box<Expr>),
     AddArray(Vec<Expr>),
@@ -258,61 +225,52 @@ pub enum E
     Complement(Box<Expr>),
     Negate(Box<Expr>),
     Not(Box<Expr>),
-    Binary(Bin, Box<Expr>, Box<Expr>),
-    Ternary(Box<Expr>, Box<Expr>, Box<Expr>),
-    Assign(Assign, Box<Expr>, Box<Expr>),
+    Binary(Bin, Box<[Expr; 2]>),
+    Ternary(Box<[Expr; 3]>),
+    Assign(Assign, Box<[Expr; 2]>),
     Increment(Box<Expr>, bool),
     Decrement(Box<Expr>, bool),
 }
 
-impl Expr
-{
-    pub fn new(pos: Pos, kind: E) -> Expr
-    {
+impl Expr {
+    pub fn new(pos: Pos, kind: E) -> Expr {
         let depth = tallest(&kind).saturating_add(1);
+
         Expr { pos, kind, depth }
     }
 
-    pub fn is_object(&self) -> bool
-    {
+    pub fn is_object(&self) -> bool {
         matches!(
             self.kind,
             E::Call(_) | E::Method(..) | E::Array(..) | E::Field(..) | E::Game | E::SelfKw | E::Anim | E::Level | E::Identifier(_)
         )
     }
 
-    pub fn identifier(&self) -> Option<&str>
-    {
-        match &self.kind
-        {
+    pub fn identifier(&self) -> Option<&str> {
+        match &self.kind {
             E::Identifier(name) => Some(name),
             _ => None,
         }
     }
 }
 
-fn tallest_of(list: &[Expr]) -> u16
-{
+fn tallest_of(list: &[Expr]) -> u16 {
     list.iter().map(|e| e.depth).max().unwrap_or(0)
 }
 
-fn call_depth(call: &Call) -> u16
-{
-    match &call.kind
-    {
+fn call_depth(call: &Call) -> u16 {
+    match &call.kind {
         CallKind::Function { args, .. } => tallest_of(args),
         CallKind::Pointer { func, args } => func.depth.max(tallest_of(args)),
     }
 }
 
-fn tallest(kind: &E) -> u16
-{
-    match kind
-    {
-        E::Vector(x, y, z) | E::Ternary(x, y, z) => x.depth.max(y.depth).max(z.depth),
+fn tallest(kind: &E) -> u16 {
+    match kind {
+        E::Vector(parts) | E::Ternary(parts) => tallest_of(&**parts),
         E::Paren(v) | E::Size(v) | E::Field(v, _) | E::IsTrue(v) | E::IsDefined(v) | E::Complement(v) | E::Negate(v) | E::Not(v) => v.depth,
         E::Increment(v, _) | E::Decrement(v, _) => v.depth,
-        E::Array(a, b) | E::Binary(_, a, b) | E::Assign(_, a, b) => a.depth.max(b.depth),
+        E::Array(pair) | E::Binary(_, pair) | E::Assign(_, pair) => tallest_of(&**pair),
         E::Tuple { list, temp } => tallest_of(list).max(temp.depth),
         E::AddArray(list) => tallest_of(list),
         E::Call(call) => call_depth(call),

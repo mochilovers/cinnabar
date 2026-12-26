@@ -128,3 +128,14 @@ ScriptThreadCallPointerEndOn 0x62
 ScriptMethodThreadCallPointerEndOn 0x3d
 GetLongInteger 0x35
 SAT_GetOmnVarHash 0x56
+DevOp 0x02
+IW_GetThread 0x07
+WaitTillMatch2 0x12
+T10_GetVector4 0x1a
+GetWorldObject 0x44
+IW_GetTagHash 0x58
+T10_Vector4 0x59
+Bit_Xor 0x5e
+T10_Vector2 0x83
+T10_GetVector2 0x8f
+IW_GetAnim 0x97

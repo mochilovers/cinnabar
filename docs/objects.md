@@ -18,13 +18,17 @@ uses the mwiii decompiler.
 | 0x38 | cold war | `T9GSCOBJ`, its own flags | `gsc_opcodes_t9_38.hpp`, pc |
 
 > [!IMPORTANT]
-> This has not been tried on a real black ops script yet. Every reader is tested on objects written byte by byte from
-> acts' structs (`src/objects/tests.rs`). Class calls, vtables, lazy links and dev blocks in black ops code have no
-> test.
+> Every script of black ops 4 and cold war in a dump, 2633 for vm 0x36 and 2829 for 0x38, decompiles (2026-12-26). The
+> other vms have not met a real script. Every reader is tested on objects written byte by byte from acts' structs
+> (`src/objects/tests.rs`). Class calls, vtables, lazy links and dev blocks in black ops code have no test there.
 
+- A call's number of arguments is read from its import. The byte for it in the code is 0 until the game links the
+  script, in all 168,966 calls of black ops 4's dump that take any. acts reads that byte, so it needs a script dumped
+  from the running game.
 - Black ops 4 and cold war encrypt their strings. cinnabar doesn't decrypt them (acts' `decryptutils` is not ported)
   and shows their bytes, like `"_encstr_8513A74299"`, the way `iw::disassembler` does.
-- Unknown hashes are written the way acts writes them. No name list is shipped.
+- Hashes are written the way acts writes them, or with the names a context [learned](api.md#names). No name list is
+  shipped. A hash here has 32 bits, so give it names of these games alone: another game's can fit by chance.
 - Dev string text is stored in the script's debug file. Without one, you get `"<dev string:x1a2b>"`.
 - Black ops 2 is not read (acts maps 12 xbox opcodes for it). The console maps are not read either, except 0x31's.
 

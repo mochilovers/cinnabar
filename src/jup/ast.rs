@@ -1,295 +1,263 @@
+use std::borrow::Cow;
+
 use crate::fault::Pos;
 
 use super::lexer::T;
 
 #[derive(Clone, Debug)]
-pub struct Program
-{
-    pub items: Vec<Item>,
+pub struct Program<'a> {
+    pub items: Vec<Item<'a>>,
 }
 
 #[derive(Clone, Debug)]
-pub enum Item
-{
+pub enum Item<'a> {
     DevOpen(Pos),
     DevClose(Pos),
-    Include
-    {
+    Include {
         pos: Pos,
-        path: String,
+        path: &'a str,
     },
-    Precache
-    {
+    Precache {
         pos: Pos,
     },
-    UsingAnimtree
-    {
+    UsingAnimtree {
         pos: Pos,
-        tree: String,
+        tree: &'a str,
         tree_pos: Pos,
     },
-    Namespace
-    {
+    Namespace {
         pos: Pos,
-        name: String,
+        name: &'a str,
     },
-    FileNamespace
-    {
+    FileNamespace {
         pos: Pos,
-        name: String,
+        name: &'a str,
     },
-    Constexpr
-    {
+    Constexpr {
         pos: Pos,
-        name: String,
-        value: Expr,
+        name: &'a str,
+        value: Expr<'a>,
     },
-    StaticAssert
-    {
+    StaticAssert {
         pos: Pos,
-        condition: Expr,
-        message: Option<String>,
+        condition: Expr<'a>,
+        message: Option<&'a str>,
     },
-    Class(ClassDef),
-    Function(Function),
+    Class(ClassDef<'a>),
+    Function(Function<'a>),
 }
 
 #[derive(Clone, Debug)]
-pub struct ClassDef
-{
+pub struct ClassDef<'a> {
     pub pos: Pos,
-    pub name: String,
+    pub name: &'a str,
     pub parents: bool,
     pub open: Pos,
     pub vars: Vec<Pos>,
 }
 
 #[derive(Clone, Debug)]
-pub enum Modifier
-{
+pub enum Modifier<'a> {
     Function,
     Private,
-    Autoexec { order: Option<Expr> },
-    EventHandler { pos: Pos, event: String },
+    Autoexec { order: Option<Expr<'a>> },
+    EventHandler { pos: Pos, event: &'a str },
     Detour,
 }
 
 #[derive(Clone, Debug)]
-pub struct Function
-{
+pub struct Function<'a> {
     pub pos: Pos,
-    pub mods: Vec<Modifier>,
-    pub name: Option<(String, Pos)>,
-    pub params: Vec<Param>,
-    pub body: Block,
+    pub mods: Vec<Modifier<'a>>,
+    pub name: Option<(&'a str, Pos)>,
+    pub params: Vec<Param<'a>>,
+    pub body: Block<'a>,
 }
 
 #[derive(Clone, Debug)]
-pub enum Param
-{
-    Plain
-    {
+pub enum Param<'a> {
+    Plain {
         pos: Pos,
         modifier: Option<T>,
-        name: String,
+        name: &'a str,
         name_pos: Pos,
-        default: Option<Expr>,
+        default: Option<Expr<'a>>,
     },
-    Vararg
-    {
+    Vararg {
         pos: Pos,
     },
 }
 
 #[derive(Clone, Debug)]
-pub struct Block
-{
+pub struct Block<'a> {
     pub pos: Pos,
-    pub stmts: Vec<Stmt>,
+    pub stmts: Vec<Stmt<'a>>,
     pub end: Pos,
 }
 
 #[derive(Clone, Debug)]
-pub struct Stmt
-{
+pub struct Stmt<'a> {
     pub pos: Pos,
-    pub label: Option<String>,
-    pub kind: StmtKind,
+    pub label: Option<&'a str>,
+    pub kind: StmtKind<'a>,
 }
 
 #[derive(Clone, Debug)]
-pub enum StmtKind
-{
-    Block(Block),
-    Dev(Block),
-    For
-    {
-        init: Option<Expr>,
-        cond: Option<Expr>,
-        step: Option<Expr>,
-        body: Box<Stmt>,
+pub enum StmtKind<'a> {
+    Block(Block<'a>),
+    Dev(Block<'a>),
+    For {
+        init: Option<Expr<'a>>,
+        cond: Option<Expr<'a>>,
+        step: Option<Expr<'a>>,
+        body: Box<Stmt<'a>>,
         close: Pos,
     },
-    While
-    {
-        cond: Expr,
-        body: Box<Stmt>,
+    While {
+        cond: Expr<'a>,
+        body: Box<Stmt<'a>>,
     },
-    Foreach
-    {
-        key: Option<String>,
-        value: String,
-        array: Expr,
-        body: Box<Stmt>,
+    Foreach {
+        key: Option<&'a str>,
+        value: &'a str,
+        array: Expr<'a>,
+        body: Box<Stmt<'a>>,
     },
-    If
-    {
-        cond: Expr,
-        then: Box<Stmt>,
-        otherwise: Option<(Pos, Box<Stmt>)>,
+    If {
+        cond: Expr<'a>,
+        then: Box<Stmt<'a>>,
+        otherwise: Option<(Pos, Box<Stmt<'a>>)>,
     },
-    Switch
-    {
-        value: Expr,
-        cases: Vec<Case>,
+    Switch {
+        value: Expr<'a>,
+        cases: Vec<Case<'a>>,
         close: Pos,
     },
-    Inst(Inst),
+    Inst(Inst<'a>),
 }
 
 #[derive(Clone, Debug)]
-pub struct Case
-{
+pub struct Case<'a> {
     pub pos: Pos,
-    pub value: Option<Expr>,
-    pub stmts: Vec<Stmt>,
+    pub value: Option<Expr<'a>>,
+    pub stmts: Vec<Stmt<'a>>,
     pub body: Pos,
 }
 
 #[derive(Clone, Debug)]
-pub enum Inst
-{
-    Expr(Expr),
-    Operator { word: String, pos: Pos, arg: Option<OpArg> },
-    DoWhile { body: Box<Stmt>, cond: Expr },
-    Nop { count: Option<Expr> },
-    DevOp { value: Expr },
-    Unpack { names: Vec<(String, Pos)>, value: Expr },
+pub enum Inst<'a> {
+    Expr(Expr<'a>),
+    Operator { word: &'a str, pos: Pos, arg: Option<OpArg<'a>> },
+    DoWhile { body: Box<Stmt<'a>>, cond: Expr<'a> },
+    Nop { count: Option<Expr<'a>> },
+    DevOp { value: Expr<'a> },
+    Unpack { names: Vec<(&'a str, Pos)>, value: Expr<'a> },
 }
 
 #[derive(Clone, Debug)]
-pub enum OpArg
-{
-    Ident(String, Pos),
-    Expr(Expr),
+pub enum OpArg<'a> {
+    Ident(&'a str, Pos),
+    Expr(Expr<'a>),
 }
 
 #[derive(Clone, Debug)]
-pub struct Expr
-{
+pub struct Expr<'a> {
     pub pos: Pos,
     pub span: (u32, u32),
     pub height: u32,
-    pub kind: Box<E>,
+    pub kind: Box<E<'a>>,
 }
 
 #[derive(Clone, Debug)]
-pub enum E
-{
-    Ident { name: String, lvalue: bool },
-    Int { kind: T, text: String },
-    Float(String),
+pub enum E<'a> {
+    Ident { name: &'a str, lvalue: bool },
+    Int { kind: T, text: &'a str },
+    Float(&'a str),
     Bool(bool),
     Undefined,
-    Str(String),
-    IStr(String),
-    HashStr(String),
-    ScrHash(String),
-    AnimTree(String),
-    Vector(Expr, Expr, Expr),
-    Array(Vec<(Option<Expr>, Expr)>),
-    Struct(Vec<(Expr, Expr)>),
-    ClassInit { name: String, args: usize },
-    Lambda(Function),
-    FuncRef { ns: Option<String>, name: String },
-    VarRef(Expr),
+    Str(&'a str),
+    IStr(&'a str),
+    HashStr(&'a str),
+    ScrHash(&'a str),
+    AnimTree(&'a str),
+    Vector(Vec<Expr<'a>>),
+    Array(Vec<(Option<Expr<'a>>, Expr<'a>)>),
+    Struct(Vec<(Expr<'a>, Expr<'a>)>),
+    ClassInit { name: &'a str, args: usize },
+    Lambda(Function<'a>),
+    FuncRef { ns: Option<(&'a str, bool)>, name: &'a str },
+    BuiltinRef { name: &'a str, method: Option<bool> },
+    VarRef(Expr<'a>),
     LazyRef,
-    AnimRef { tree: Option<String>, anim: String },
+    AnimRef { tree: Option<&'a str>, anim: Cow<'a, str> },
     DataRef,
-    Paren(Expr),
-    Constexpr(Expr),
-    Set { op: T, target: Expr, value: Expr },
-    Ternary(Expr, Expr, Expr),
-    Binary { op: T, left: Expr, right: Expr },
-    Unary { op: T, operand: Expr },
-    PreInc { op: T, target: Expr },
-    PostInc { op: T, target: Expr },
-    Is { value: Expr, not: bool, type_name: String },
-    Call(Call),
-    Field { object: Expr, field: Field, safe: bool },
-    Index { object: Expr, index: Expr },
+    Paren(Expr<'a>),
+    Constexpr(Expr<'a>),
+    Set { op: T, target: Expr<'a>, value: Expr<'a> },
+    Ternary(Expr<'a>, Expr<'a>, Expr<'a>),
+    Binary { op: T, left: Expr<'a>, right: Expr<'a> },
+    Unary { op: T, operand: Expr<'a> },
+    PreInc { op: T, target: Expr<'a> },
+    PostInc { op: T, target: Expr<'a> },
+    Is { value: Expr<'a>, not: bool, type_name: &'a str },
+    Call(Call<'a>),
+    Field { object: Expr<'a>, field: Field<'a>, safe: bool },
+    Index { object: Expr<'a>, index: Expr<'a> },
 }
 
 #[derive(Clone, Debug)]
-pub enum Field
-{
-    Name(String, Pos),
-    Expr(Expr),
+pub enum Field<'a> {
+    Name(&'a str, Pos),
+    Expr(Expr<'a>),
 }
 
 #[derive(Clone, Debug)]
-pub struct Call
-{
-    pub caller: Option<Expr>,
+pub struct Call<'a> {
+    pub caller: Option<Expr<'a>>,
     pub modifier: Option<(T, Pos)>,
-    pub target: Target,
+    pub target: Target<'a>,
     pub target_pos: Pos,
-    pub args: Vec<Expr>,
+    pub args: Vec<Expr<'a>>,
     pub args_pos: Pos,
 }
 
 #[derive(Clone, Debug)]
-pub enum Target
-{
-    Name { ns: Option<(String, bool)>, name: String },
-    Pointer(Expr),
-    ClassPointer(Expr, String),
+pub enum Target<'a> {
+    Name { ns: Option<(&'a str, bool)>, name: &'a str },
+    Builtin(&'a str),
+    Pointer(Expr<'a>),
+    ClassPointer(Expr<'a>, &'a str),
 }
 
-impl Expr
-{
-    pub fn is_left_value(&self) -> bool
-    {
+impl Expr<'_> {
+    pub fn is_left_value(&self) -> bool {
         matches!(*self.kind, E::Ident { .. } | E::Field { .. } | E::Index { .. })
     }
 }
 
-impl E
-{
-    pub fn inner_height(&self) -> u32
-    {
+impl E<'_> {
+    pub fn inner_height(&self) -> u32 {
         let of = |e: &Expr| e.height;
         let most = |es: &mut dyn Iterator<Item = u32>| es.max().unwrap_or(0);
-        match self
-        {
-            E::Vector(x, y, z) | E::Ternary(x, y, z) => of(x).max(of(y)).max(of(z)),
+
+        match self {
+            E::Ternary(x, y, z) => of(x).max(of(y)).max(of(z)),
+            E::Vector(parts) => most(&mut parts.iter().map(of)),
             E::Array(entries) => most(&mut entries.iter().map(|(k, v)| k.as_ref().map_or(0, of).max(of(v)))),
             E::Struct(entries) => most(&mut entries.iter().map(|(k, v)| of(k).max(of(v)))),
             E::VarRef(e) | E::Paren(e) => of(e),
             E::Set { target, value, .. } => of(target).max(of(value)),
             E::Binary { left, right, .. } => of(left).max(of(right)),
             E::Unary { operand: e, .. } | E::PreInc { target: e, .. } | E::PostInc { target: e, .. } | E::Is { value: e, .. } => of(e),
-            E::Call(c) =>
-            {
-                let target = match &c.target
-                {
+            E::Call(c) => {
+                let target = match &c.target {
                     Target::Pointer(p) | Target::ClassPointer(p, _) => of(p),
-                    Target::Name { .. } => 0,
+                    Target::Name { .. } | Target::Builtin(_) => 0,
                 };
+
                 most(&mut c.args.iter().map(of)).max(c.caller.as_ref().map_or(0, of)).max(target)
             }
-            E::Field { object, field, .. } => match field
-            {
+            E::Field { object, field, .. } => match field {
                 Field::Expr(e) => of(object).max(of(e)),
                 Field::Name(..) => of(object),
             },

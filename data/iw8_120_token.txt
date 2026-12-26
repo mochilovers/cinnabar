@@ -1,0 +1,17 @@
+# written by tools/tables.py --names from gsc-tool by xensik (gpl-3.0), src/gsc/engine/iw8_token.cpp
+scripts/mp/killstreaks/nuke 0x0937
+allowable_double_attachments 0x118c
+beginbrc130playeraniminfilsequence 0x1e21
+bot_invalid_attachment_combos 0x20e3
+calculatespawndisttoballstart 0x265e
+distsqtoballstart 0x3efa
+getjuggtimeoutenabled 0x5929
+helperdrone_watchscamblereffectdist 0x645c
+hudammount 0x66fa
+infilfreefallparachuteaudio 0x69b2
+ismeleedefaultweapon 0x72a1
+vehicle_clearpreventcollisiondamagefortimeafterexit 0xd522
+vehicle_docollisiondamage 0xd555
+vehicle_preventcollisiondamagefortimeafterexit 0xd6a1
+vehicle_preventcollisiondamagefortimeafterexitinternal 0xd6a2
+vehicle_shoulddocollisiondamage 0xd6bd

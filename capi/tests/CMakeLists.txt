@@ -1,0 +1,17 @@
+add_executable(cinnabar_c_test plain.c)
+target_compile_features(cinnabar_c_test PRIVATE c_std_11)
+add_executable(cinnabar_cpp_test wrapped.cpp)
+
+foreach(test cinnabar_c_test cinnabar_cpp_test)
+    if(MSVC)
+        target_compile_options(${test} PRIVATE /W4 /WX)
+    else()
+        target_compile_options(${test} PRIVATE -Wall -Wextra -Wpedantic -Werror)
+    endif()
+    target_link_libraries(${test} PRIVATE cinnabar::cinnabar)
+    if(WIN32 AND CINNABAR_SHARED)
+        add_custom_command(TARGET ${test} POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_FILE:cinnabar::shared> $<TARGET_FILE_DIR:${test}>)
+    endif()
+    add_test(NAME ${test} COMMAND ${test} "${CMAKE_CURRENT_SOURCE_DIR}")
+endforeach()

@@ -1,0 +1,16 @@
+[package]
+name = "cinnabar-c"
+version = "0.4.6"
+edition = "2024"
+rust-version = "1.101"
+description = "cinnabar as a c and c++ library"
+license = "GPL-3.0-only"
+publish = false
+
+[lib]
+name = "cinnabar_c"
+crate-type = ["rlib", "staticlib", "cdylib"]
+doc = false
+
+[dependencies]
+cinnabar = { path = "..", default-features = false }

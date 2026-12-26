@@ -1,5 +1,6 @@
 * text=auto eol=lf
 *.gscc binary
+*.ff binary
 *.luac binary
 *.png binary
 *.ico binary

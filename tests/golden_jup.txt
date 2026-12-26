@@ -1,18 +1,18 @@
-# cinnabar's own mwiii output for each corpus script, acts' but for the random byte of `!`:
+# cinnabar's own mwiii output for each corpus script, acts' but for what docs/mwiii.md lists:
 # script build, then the .gscc's length and fnv-1a 64
-basic.gsc dev 2041 7a4b074691a3cec6
-basic.gsc prod 2041 7a4b074691a3cec6
-calls.gsc dev 1416 8c42ac2cdbdda049
-calls.gsc prod 1416 8c42ac2cdbdda049
-control.gsc dev 1673 f5b5c319bbbf9a99
-control.gsc prod 1673 f5b5c319bbbf9a99
-dev.gsc dev 1395 508e3d70653559e2
-dev.gsc prod 1171 83cbc85ab04c1f85
-hashes.gsc dev 878 a960c89722d47faa
-hashes.gsc prod 878 a960c89722d47faa
-mod.gsc dev 3025 554d7cdf85ffaf94
-mod.gsc prod 3025 554d7cdf85ffaf94
-objects.gsc dev 1920 40403dc6d0745fd3
-objects.gsc prod 1920 40403dc6d0745fd3
-prepro.gsc dev 419 efbbcedfb1e6c447
-prepro.gsc prod 419 efbbcedfb1e6c447
+basic.gsc dev 2041 37fb45c4b101038c
+basic.gsc prod 2041 37fb45c4b101038c
+calls.gsc dev 1416 b554394f576f9481
+calls.gsc prod 1416 b554394f576f9481
+control.gsc dev 1673 07961592dc839185
+control.gsc prod 1673 07961592dc839185
+dev.gsc dev 1395 adb369070f92716a
+dev.gsc prod 1171 470709fd089a1cf1
+hashes.gsc dev 878 4226173ab4996c01
+hashes.gsc prod 878 4226173ab4996c01
+mod.gsc dev 3025 14e7c442acd75ef4
+mod.gsc prod 3025 14e7c442acd75ef4
+objects.gsc dev 1920 eac752d9e09928da
+objects.gsc prod 1920 eac752d9e09928da
+prepro.gsc dev 419 6577585dadaee626
+prepro.gsc prod 419 6577585dadaee626

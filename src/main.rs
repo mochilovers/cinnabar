@@ -1,92 +1,109 @@
-use std::path::{Path, PathBuf};
+use std::fmt::Display;
+use std::io::{IsTerminal, Write as _};
+use std::path::{Component, Path, PathBuf};
 use std::process::ExitCode;
 
-use cinnabar::{Build, Game};
+use cinnabar::{Build, Context, Game, Include, Options};
+use clap::builder::{OsStringValueParser, TypedValueParser};
+use clap::error::ErrorKind;
+use clap::{Args as _, Command, FromArgMatches as _};
+use walkdir::WalkDir;
 
-struct Args
-{
+const GAMES: &str = "iw5 iw6 iw7 iw8 iw8_120 iw9 s1 s2 s4 h1 h2 mwiii mwiii_sp bo6 bo6_v1 bo7";
+
+const COMMANDS: [(&str, &str, &str); 5] = [
+    (
+        "compile",
+        "make the file a game loads from a script",
+        "game out name root prod raw asm defines",
+    ),
+    ("check", "print the mistakes in a script, write nothing", "game name root defines"),
+    (
+        "decompile",
+        "read a compiled script, or a folder of them, back into source",
+        "game out asm",
+    ),
+    ("zone", "take the scripts out of a fastfile", "game out"),
+    ("gscc", "compile, under acts' own command line", "game platform out name defines"),
+];
+
+#[derive(clap::Args)]
+struct Args {
+    #[arg(skip)]
     command: String,
+    #[arg(value_parser = path(), help = "what to read")]
     file: PathBuf,
+    #[arg(short, long, value_parser = game, help = GAMES)]
     game: Option<Game>,
+    #[arg(short, long, allow_hyphen_values = true, value_parser = path(), help = "where to write")]
     out: Option<PathBuf>,
+    #[arg(
+        long,
+        allow_hyphen_values = true,
+        help = "the script's name in the game, asset/name.gsc (mwiii: its path from --root)"
+    )]
     name: Option<String>,
+    #[arg(long, allow_hyphen_values = true, value_parser = path(), default_value = ".", help = "where includes are read from")]
     root: PathBuf,
-    build: Build,
+    #[arg(long, help = "leave developer blocks out")]
+    prod: bool,
+    #[arg(long, help = "write .cgsc and .cgsc.stack, not .gscbin (iw games)")]
     raw: bool,
+    #[arg(long, help = "the listing in place of the output")]
     asm: bool,
-    defines: Vec<cinnabar::Define>,
+    #[arg(short = 'D', value_name = "NAME[=TEXT]", value_parser = define, help = "a define, one a flag")]
+    defines: Vec<String>,
+    #[arg(short, long, allow_hyphen_values = true, requires = "game", help = "bo6, bo6_v1, bo7 or pc")]
+    platform: Option<String>,
 }
 
-const USAGE: &str = "usage: cinnabar compile <file.gsc> -g <game> [-o out] [--name asset/name.gsc] [--root dir] [--prod] [--raw] [--asm] [-DNAME[=text]]\n       cinnabar check <file.gsc> -g <game> [--name asset/name.gsc] [--root dir] [-DNAME[=text]]\n       cinnabar decompile <file> [-g <game>] [-o out] [--asm]\n       cinnabar decompile <folder> -o <folder> [-g <game>] [--asm]\n       cinnabar zone <file.ff> [-g <game>] [-o folder]\n       cinnabar gscc <file.gsc> -g <game> [-p <platform>] [-o out] [--name asset/name.gsc] [-DNAME[=text]]\n       <game>: iw5 iw6 iw7 iw8 iw9 s1 s2 s4 h1 h2 mwiii bo6 bo6_v1 bo7";
-
-fn parse_args() -> Result<Args, String>
-{
-    let mut it = std::env::args().skip(1);
-    let command = it.next().ok_or("no command")?;
-    if !matches!(command.as_str(), "compile" | "check" | "decompile" | "zone" | "gscc")
-    {
-        return Err(format!("unknown command '{command}'"));
-    }
-    let mut file = None;
-    let mut game = None;
-    let mut out = None;
-    let mut name = None;
-    let mut root = PathBuf::from(".");
-    let mut build = Build::Dev;
-    let mut raw = false;
-    let mut asm = false;
-    let mut defines = Vec::new();
-    let mut platform = None;
-    while let Some(arg) = it.next()
-    {
-        let mut value = |what: &str| it.next().ok_or(format!("{what} needs a value"));
-        match arg.as_str()
-        {
-            "-g" | "--game" =>
-            {
-                let text = value("-g")?;
-                game = Some(Game::from_name(&text).ok_or(format!("unknown game '{text}'"))?);
-            }
-            "-o" | "--out" => out = Some(PathBuf::from(value("-o")?)),
-            "--name" => name = Some(value("--name")?),
-            "-p" | "--platform" => platform = Some(value("-p")?),
-            "--root" => root = PathBuf::from(value("--root")?),
-            "--prod" => build = Build::Prod,
-            "--raw" => raw = true,
-            "--asm" => asm = true,
-            _ if arg.starts_with("-D") => defines.push(cinnabar::define_of(&arg[2..]).ok_or("-D needs a name")?),
-            _ if arg.starts_with('-') => return Err(format!("unknown flag '{arg}'")),
-            _ if file.is_none() => file = Some(PathBuf::from(arg)),
-            _ => return Err(format!("too many files, '{arg}' is extra")),
-        }
-    }
-    let game = match platform
-    {
-        Some(platform) => Some(on_platform(game.ok_or("no game, -g <game>")?, &platform)?),
-        None => game,
-    };
-    if game.is_none() && matches!(command.as_str(), "compile" | "check" | "gscc")
-    {
-        return Err("no game, -g <game>".into());
-    }
-    Ok(Args {
-        command,
-        file: file.ok_or("no file")?,
-        game,
-        out,
-        name,
-        root,
-        build,
-        raw,
-        asm,
-        defines,
-    })
+fn path() -> impl TypedValueParser<Value = PathBuf> {
+    OsStringValueParser::new().map(PathBuf::from)
 }
 
-fn on_platform(game: Game, platform: &str) -> Result<Game, String>
-{
-    match (game, platform.to_lowercase().as_str())
-    {
+fn game(text: &str) -> Result<Game, String> {
+    Game::from_name(text).ok_or(format!("not one of {GAMES}"))
+}
+
+fn define(text: &str) -> Result<String, &'static str> {
+    cinnabar::define_of(text).map(|_| text.to_string()).ok_or("it needs a name")
+}
+
+fn command_line() -> Command {
+    let commands = COMMANDS.map(|(name, about, takes)| {
+        Args::augment_args(Command::new(name).about(about))
+            .mut_args(|arg| match arg.is_positional() || takes.split(' ').any(|id| arg.get_id() == id) {
+                true => arg,
+                false => arg.hide(true),
+            })
+            .mut_arg("game", |game| game.required(!matches!(name, "decompile" | "zone")))
+    });
+
+    clap::command!()
+        .bin_name("cinnabar")
+        .subcommand_required(true)
+        .arg_required_else_help(true)
+        .args_override_self(true)
+        .subcommands(commands)
+}
+
+fn parse_args() -> Result<Args, clap::Error> {
+    let mut line = command_line();
+    let matches = line.try_get_matches_from_mut(std::env::args_os())?;
+    let (command, matches) = matches.subcommand().expect("clap asks for one");
+    let mut args = Args::from_arg_matches(matches)?;
+    args.command = command.to_string();
+
+    if let (Some(game), Some(platform)) = (args.game, &args.platform) {
+        let line = line.find_subcommand_mut(command).expect("clap read it");
+        args.game = Some(on_platform(game, platform).map_err(|said| line.error(ErrorKind::ValueValidation, said))?);
+    }
+
+    Ok(args)
+}
+
+fn on_platform(game: Game, platform: &str) -> Result<Game, String> {
+    match (game, platform.to_lowercase().as_str()) {
         (Game::Bo6 | Game::Bo6V1, "bo6") => Ok(Game::Bo6),
         (Game::Bo6 | Game::Bo6V1, "bo6_v1") => Ok(Game::Bo6V1),
         (Game::Bo7, "bo7") => Ok(Game::Bo7),
@@ -95,47 +112,74 @@ fn on_platform(game: Game, platform: &str) -> Result<Game, String>
     }
 }
 
-fn with_suffix(path: &Path, suffix: &str) -> PathBuf
-{
+fn with_suffix(path: &Path, suffix: &str) -> PathBuf {
     let mut text = path.as_os_str().to_os_string();
     text.push(suffix);
+
     PathBuf::from(text)
 }
 
-fn main() -> ExitCode
-{
-    let args = match parse_args()
-    {
+fn stop(path: &Path, why: impl Display, code: u8) -> ExitCode {
+    eprintln!("{}: {why}", path.display());
+
+    ExitCode::from(code)
+}
+
+fn read(path: &Path) -> Result<Vec<u8>, ExitCode> {
+    std::fs::read(path).map_err(|e| stop(path, e, 2))
+}
+
+fn write(path: &Path, bytes: impl AsRef<[u8]>) -> Result<(), ExitCode> {
+    std::fs::write(path, bytes).map_err(|e| stop(path, e, 2))
+}
+
+fn main() -> ExitCode {
+    let args = match parse_args() {
         Ok(args) => args,
-        Err(said) =>
-        {
-            eprintln!("{said}\n{USAGE}");
-            return ExitCode::from(2);
-        }
+        Err(said) => said.exit(),
     };
-    match args.command.as_str()
-    {
-        "decompile" => return decompile(&args),
-        "zone" => return zone(&args),
-        _ => {}
-    }
-    let Some(game) = args.game else { return ExitCode::from(2) };
-    let source = match std::fs::read(&args.file)
-    {
-        Ok(bytes) => cinnabar::text_of(&bytes),
-        Err(e) =>
-        {
-            eprintln!("{}: {e}", args.file.display());
-            return ExitCode::from(2);
-        }
+
+    let done = match args.command.as_str() {
+        "decompile" if args.file.is_dir() => decompile_folder(&args),
+        "decompile" => decompile(&args),
+        "zone" => zone(&args),
+        _ => compile(&args),
     };
-    let name = match (&args.name, game)
-    {
+
+    done.err().unwrap_or(ExitCode::SUCCESS)
+}
+
+fn from_root(args: &Args) -> Option<String> {
+    let under = |whole: fn(&Path) -> std::io::Result<PathBuf>| {
+        let [root, file] = [&args.root, &args.file].map(|path| whole(path).ok());
+        let file = file?;
+        let mut under = file.components();
+        for part in root?.components() {
+            let [a, b] = [part, under.next()?].map(|part| part.as_os_str().to_owned());
+            if a != b && !(cfg!(windows) && a.eq_ignore_ascii_case(&b)) {
+                return None;
+            }
+        }
+
+        let plain = under.clone().all(|part| matches!(part, Component::Normal(_)));
+
+        Some(under.as_path().to_str().filter(|_| plain)?.replace('\\', "/"))
+    };
+
+    under(|path| std::path::absolute(path)).or_else(|| under(|path| path.canonicalize()))
+}
+
+fn compile(args: &Args) -> Result<(), ExitCode> {
+    let game = args.game.ok_or(ExitCode::from(2))?;
+    let source = cinnabar::text_of(&read(&args.file)?);
+    let name = match (&args.name, game) {
         (Some(name), _) => name.clone(),
+        (None, Game::Jup | Game::JupSp) if args.command != "gscc" => from_root(args).unwrap_or_default(),
         (None, game) if game.acts() => String::new(),
         (None, _) => args.file.to_string_lossy().replace('\\', "/"),
     };
-    let beside = args.file.parent().map(Path::to_path_buf).unwrap_or_default();
+
+    let beside = args.file.parent().map_or_default(Path::to_path_buf);
     let roots = [args.root.clone(), beside];
     let includes = |file: &str| -> Option<String> {
         roots
@@ -144,368 +188,304 @@ fn main() -> ExitCode
             .map(|b| cinnabar::text_of(&b))
     };
 
+    let client = [&name, &*args.file.to_string_lossy()].iter().any(|name| name.ends_with(".csc")) && args.command != "gscc";
+    let context = Context::new(game);
+    let check = args.command == "check";
+    let build = match args.prod && !check {
+        true => Build::Prod,
+        false => Build::Dev,
+    };
+
+    let options = Options {
+        build,
+        defines: args.defines.iter().filter_map(|define| game.define_of(define)).collect(),
+        lenient: check,
+        client,
+        ..Options::default()
+    };
+
+    let includes = |file: &str| Include::from(includes(file));
+
     let report = |mistakes: &[cinnabar::Mistake]| {
-        for m in mistakes
-        {
+        for m in mistakes {
             eprintln!("{}:{}:{}: {}", args.file.display(), m.line, m.col, m.said);
         }
     };
 
-    if args.command == "check"
-    {
-        let mistakes = cinnabar::check_defined(&source, &name, game, &args.defines, &includes);
+    if check {
+        let mistakes = context.check(&source, &name, &options, &includes);
         report(&mistakes);
-        return match mistakes.is_empty()
-        {
-            true => ExitCode::SUCCESS,
-            false => ExitCode::from(1),
+
+        return match mistakes.is_empty() {
+            true => Ok(()),
+            false => Err(ExitCode::from(1)),
         };
     }
 
-    let compiled = match cinnabar::compile_defined(&source, &name, game, args.build, &args.defines, &includes)
-    {
-        Ok(compiled) => compiled,
-        Err(mistakes) =>
-        {
-            report(&mistakes);
-            return ExitCode::from(1);
-        }
-    };
-    if args.asm
-    {
+    let compiled = context.compile(&source, &name, &options, &includes).map_err(|mistakes| {
+        report(&mistakes);
+
+        ExitCode::from(1)
+    })?;
+
+    if args.asm {
         print!("{}", cinnabar::disassemble(&compiled, game));
-        return ExitCode::SUCCESS;
+
+        return Ok(());
     }
+
     let base = args.out.clone().unwrap_or_else(|| args.file.with_extension(""));
-    let writes: Vec<(PathBuf, Vec<u8>)> = match (args.raw, game)
-    {
-        (true, game) if game.acts() =>
-        {
+    let writes: Vec<(PathBuf, Vec<u8>)> = match (args.raw, game) {
+        (true, game) if game.acts() => {
             eprintln!("--raw only works with the iw games");
-            return ExitCode::from(2);
+
+            return Err(ExitCode::from(2));
         }
         (true, _) => vec![
             (with_suffix(&base, ".cgsc"), compiled.bytecode.clone()),
             (with_suffix(&base, ".cgsc.stack"), compiled.stack.clone()),
             (with_suffix(&base, ".gscmap"), compiled.devmap.clone()),
         ],
-        (false, game) => cinnabar::files(&compiled, game, args.build)
+        (false, game) => cinnabar::files(&compiled, game, build)
             .into_iter()
             .map(|(ext, bytes)| {
-                let path = match (ext, base.extension())
-                {
+                let path = match (ext, base.extension()) {
                     (".gscbin", Some(_)) if args.out.is_some() => base.clone(),
                     _ => with_suffix(&base, ext),
                 };
+
                 (path, bytes)
             })
             .collect(),
     };
+
     let mut made_parent: Option<&Path> = None;
-    for (path, bytes) in &writes
-    {
+    for (path, bytes) in &writes {
         if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty())
             && made_parent != Some(parent)
         {
             let _ = std::fs::create_dir_all(parent);
             made_parent = Some(parent);
         }
-        if let Err(e) = std::fs::write(path, bytes)
-        {
-            eprintln!("{}: {e}", path.display());
-            return ExitCode::from(2);
-        }
+
+        write(path, bytes)?;
         println!("wrote {}", path.display());
     }
-    ExitCode::SUCCESS
+
+    Ok(())
 }
 
-fn read_back_script(bytes: &[u8], game: Option<Game>, asm: bool) -> Option<Result<String, String>>
-{
+fn read_back_script(bytes: &[u8], game: Option<Game>, asm: bool) -> Option<Result<Vec<u8>, String>> {
     use cinnabar::carve::{self, Kind};
+
     let kind = carve::what_raw(bytes);
-    let mended = match kind
-    {
+    let mended = match kind {
         Some(_) => None,
         None => Some(carve::mended_compiled(bytes)?.1),
     };
-    let read = move || match (kind, mended, asm)
-    {
-        (_, Some(compiled), _) =>
-        {
-            let game = game
-                .filter(|game| !game.acts())
-                .ok_or("a .gscbin needs -g <game>")?;
-            match asm
-            {
+
+    let read = move || match (kind, asm) {
+        (None | Some(Kind::Gscbin), _) => {
+            let game = game.filter(|game| !game.acts()).ok_or("a .gscbin needs -g <game>")?;
+            let compiled = mended.map_or_else(|| carve::compiled(bytes), Ok)?;
+
+            match asm {
                 true => Ok(cinnabar::disassemble(&compiled, game)),
                 false => cinnabar::decompile(&compiled, game),
             }
         }
-        (Some(Kind::Gscbin), None, _) =>
-        {
-            let game = game
-                .filter(|game| !game.acts())
-                .ok_or("a .gscbin needs -g <game>")?;
-            let compiled = carve::compiled(bytes)?;
-            match asm
-            {
-                true => Ok(cinnabar::disassemble(&compiled, game)),
-                false => cinnabar::decompile(&compiled, game),
-            }
-        }
-        (Some(Kind::Jup), _, false) => cinnabar::decompile(
+        (Some(Kind::Jup), false) => cinnabar::decompile(
             &cinnabar::Compiled {
                 bytecode: bytes.to_vec(),
                 ..Default::default()
             },
             Game::Jup,
         ),
-        (Some(Kind::Object(..)), _, false) => cinnabar::objects::decompile(bytes),
-        (Some(Kind::Lua), _, false) => Err("compiled lua needs --asm".into()),
-        (Some(_), _, true) => carve::listing(bytes),
-        (None, None, _) => Err("not a supported compiled script".into()),
+        (Some(Kind::Object(..)), false) => cinnabar::objects::decompile(bytes),
+        (Some(Kind::Lua), false) => Err("compiled lua needs --asm".into()),
+        (Some(_), true) => carve::listing(bytes),
     };
-    Some(std::panic::catch_unwind(read).unwrap_or_else(|_| Err("not a valid script for that game".into())))
+
+    let text = std::panic::catch_unwind(read).unwrap_or_else(|_| Err("not a valid script for that game".into()));
+
+    Some(text.map(|text| match text.is_ascii() {
+        true => text.into_bytes(),
+        false => cinnabar::bytes_of(&text),
+    }))
 }
 
-fn read_back(bytes: &[u8], game: Option<Game>, asm: bool) -> Result<String, String>
-{
+fn read_back(bytes: &[u8], game: Option<Game>, asm: bool) -> Result<Vec<u8>, String> {
     read_back_script(bytes, game, asm).unwrap_or_else(|| Err("not a supported compiled script".into()))
 }
 
-fn decompile(args: &Args) -> ExitCode
-{
-    if args.file.is_dir()
-    {
-        return decompile_folder(args);
-    }
-    let bytes = match std::fs::read(&args.file)
-    {
-        Ok(bytes) => bytes,
-        Err(e) =>
-        {
-            eprintln!("{}: {e}", args.file.display());
-            return ExitCode::from(2);
-        }
-    };
-    let text = match read_back(&bytes, args.game, args.asm)
-    {
-        Ok(text) => text,
-        Err(why) =>
-        {
-            eprintln!("{}: {why}", args.file.display());
-            return ExitCode::from(1);
-        }
-    };
-    match &args.out
-    {
-        None => print!("{text}"),
-        Some(out) =>
-        {
-            if let Err(e) = std::fs::write(out, text)
-            {
-                eprintln!("{}: {e}", out.display());
-                return ExitCode::from(2);
-            }
+fn decompile(args: &Args) -> Result<(), ExitCode> {
+    let text = read_back(&read(&args.file)?, args.game, args.asm).map_err(|why| stop(&args.file, why, 1))?;
+    match &args.out {
+        None if std::io::stdout().is_terminal() => print!("{}", String::from_utf8_lossy(&text)),
+        None => std::io::stdout().write_all(&text).map_err(|e| stop(&args.file, e, 2))?,
+        Some(out) => {
+            write(out, text)?;
             println!("wrote {}", out.display());
         }
     }
-    ExitCode::SUCCESS
+
+    Ok(())
 }
 
-fn files_under(dir: &Path) -> Vec<(PathBuf, u64)>
-{
+fn files_under(dir: &Path) -> Vec<(PathBuf, u64)> {
     let mut found = Vec::new();
-    let mut left = vec![dir.to_path_buf()];
-    while let Some(at) = left.pop()
-    {
-        let Ok(entries) = std::fs::read_dir(&at) else { continue };
-        for entry in entries.flatten()
-        {
-            let path = entry.path();
-            match entry.file_type()
-            {
-                Ok(t) if t.is_dir() => left.push(path),
-                Ok(t) if t.is_file() =>
-                {
-                    let len = entry.metadata().map_or(0, |m| m.len());
-                    found.push((path, len));
-                }
-                _ => {}
-            }
+    for entry in WalkDir::new(dir).into_iter().flatten() {
+        if entry.file_type().is_file() {
+            let len = entry.metadata().map_or(0, |m| m.len());
+            let under = entry.path().strip_prefix(dir).unwrap_or(entry.path());
+            found.push((dir.join(under), len));
         }
     }
+
     found.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+
     found
 }
 
-fn decompile_folder(args: &Args) -> ExitCode
-{
+fn pool(files: usize) -> Option<rayon::ThreadPool> {
+    let threads = std::thread::available_parallelism().map_or(1, |n| n.get()).min(files.max(1));
+    let pool = |n| rayon::ThreadPoolBuilder::new().num_threads(n).stack_size(64 << 20).build().ok();
+
+    std::iter::successors(Some(threads), |n| (*n > 1).then_some(n / 2)).find_map(pool)
+}
+
+fn decompile_folder(args: &Args) -> Result<(), ExitCode> {
+    use rayon::iter::{ParallelBridge, ParallelIterator};
     use std::collections::HashSet;
     use std::sync::RwLock;
-    use std::sync::atomic::{AtomicUsize, Ordering};
-    let Some(out) = &args.out
-    else
-    {
+
+    let Some(out) = &args.out else {
         eprintln!("decompiling a folder needs -o <folder>");
-        return ExitCode::from(2);
+
+        return Err(ExitCode::from(2));
     };
+
     let files = files_under(&args.file);
     let made_dirs: RwLock<HashSet<PathBuf>> = RwLock::new(HashSet::new());
     let ensure_dir = |dir: &Path| -> std::io::Result<()> {
-        if made_dirs.read().unwrap().contains(dir)
-        {
+        if made_dirs.read().unwrap().contains(dir) {
             return Ok(());
         }
+
         std::fs::create_dir_all(dir)?;
         made_dirs.write().unwrap().insert(dir.to_path_buf());
+
         Ok(())
     };
-    let next = AtomicUsize::new(0);
-    let (read, failed) = (AtomicUsize::new(0), AtomicUsize::new(0));
-    let threads = std::thread::available_parallelism().map_or(1, |n| n.get()).min(files.len().max(1));
+
     let ext = if args.asm { "gscasm" } else { "gsc" };
-    let worker = || {
-        while let Some((file, _)) = files.get(next.fetch_add(1, Ordering::Relaxed))
-        {
-            let Ok(bytes) = std::fs::read(file)
-            else
-            {
-                eprintln!("couldn't read {}", file.display());
-                failed.fetch_add(1, Ordering::Relaxed);
-                continue;
-            };
-            let Some(result) = read_back_script(&bytes, args.game, args.asm)
-            else
-            {
-                continue;
-            };
-            let target = out.join(file.strip_prefix(&args.file).unwrap_or(file)).with_extension(ext);
-            let written = result.and_then(|text| {
-                if let Some(parent) = target.parent()
-                {
-                    ensure_dir(parent).map_err(|e| e.to_string())?;
-                }
-                std::fs::write(&target, text).map_err(|e| e.to_string())
-            });
-            match written
-            {
-                Ok(()) => _ = read.fetch_add(1, Ordering::Relaxed),
-                Err(why) =>
-                {
-                    eprintln!("{}: {why}", file.display());
-                    failed.fetch_add(1, Ordering::Relaxed);
-                }
+    let came_back = |(file, _): &(PathBuf, u64)| -> Option<bool> {
+        let Ok(bytes) = std::fs::read(file) else {
+            eprintln!("couldn't read {}", file.display());
+
+            return Some(false);
+        };
+
+        let target = out.join(file.strip_prefix(&args.file).unwrap_or(file)).with_extension(ext);
+        let written = read_back_script(&bytes, args.game, args.asm)?.and_then(|text| {
+            if let Some(parent) = target.parent() {
+                ensure_dir(parent).map_err(|e| e.to_string())?;
             }
-        }
-    };
-    if threads <= 1
-    {
-        worker();
-    }
-    else
-    {
-        std::thread::scope(|scope| {
-            for _ in 1..threads
-            {
-                let _ = std::thread::Builder::new().stack_size(64 << 20).spawn_scoped(scope, worker);
-            }
-            worker();
+
+            std::fs::write(&target, text).map_err(|e| e.to_string())
         });
-    }
-    let (read, failed) = (read.into_inner(), failed.into_inner());
+
+        if let Err(why) = &written {
+            eprintln!("{}: {why}", file.display());
+        }
+
+        Some(written.is_ok())
+    };
+
+    let done: Vec<bool> = match pool(files.len()) {
+        Some(pool) => pool.install(|| files.iter().par_bridge().filter_map(came_back).collect()),
+        None => files.iter().filter_map(came_back).collect(),
+    };
+
+    let read = done.iter().filter(|came_back| **came_back).count();
+    let failed = done.len() - read;
     println!(
         "decompiled {read} of {} scripts from {} into {}",
         read + failed,
         args.file.display(),
         out.display()
     );
-    match failed
-    {
-        0 => ExitCode::SUCCESS,
-        _ => ExitCode::from(1),
+
+    match failed {
+        0 => Ok(()),
+        _ => Err(ExitCode::from(1)),
     }
 }
 
-fn kept(name: &str) -> Option<PathBuf>
-{
+fn kept(name: &str) -> Option<PathBuf> {
     let parts: Vec<&str> = name.split(['/', '\\']).filter(|part| !part.is_empty()).collect();
     let plain =
         |part: &&str| *part != "." && *part != ".." && part.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-'));
+
     (!parts.is_empty() && parts.iter().all(plain)).then(|| parts.iter().collect())
 }
 
-fn zone(args: &Args) -> ExitCode
-{
-    let bytes = match std::fs::read(&args.file)
-    {
-        Ok(bytes) => bytes,
-        Err(e) =>
-        {
-            eprintln!("{}: {e}", args.file.display());
-            return ExitCode::from(2);
-        }
-    };
-    let Some(head) = cinnabar::zone::head(&bytes)
-    else
-    {
+fn zone(args: &Args) -> Result<(), ExitCode> {
+    let bytes = read(&args.file)?;
+    let Some(head) = cinnabar::zone::head(&bytes) else {
         eprintln!("{} is not a supported fastfile", args.file.display());
-        return ExitCode::from(1);
+
+        return Err(ExitCode::from(1));
     };
+
     let said = format!(
         "{} version {:#x}{}",
         head.magic,
         head.version,
-        head.game.map(|game| format!(" ({game})")).unwrap_or_default()
+        head.game.map_or_default(|game| format!(" ({game})"))
     );
-    let zone = match std::panic::catch_unwind(|| cinnabar::zone::unpack(&bytes))
+
+    let zone = std::panic::catch_unwind(|| cinnabar::zone::unpack(&bytes))
         .unwrap_or_else(|_| Err("the blocks don't match the header".into()))
-    {
-        Ok(zone) => zone,
-        Err(why) =>
-        {
+        .map_err(|why| {
             eprintln!("couldn't unpack {}, {said}, {why}", args.file.display());
-            return ExitCode::from(1);
-        }
-    };
+
+            ExitCode::from(1)
+        })?;
+
     let game = args.game.or_else(|| head.game.and_then(Game::from_name));
     let out = args.out.clone().unwrap_or_else(|| args.file.with_extension(""));
     let scripts = std::panic::catch_unwind(|| cinnabar::zone::scripts(&zone, &head)).unwrap_or_default();
     println!("found {} scripts in {}, {said}", scripts.len(), args.file.display());
+
     let (mut written, mut sourced) = (0, 0);
-    for (name, bytes) in &scripts
-    {
-        let Some(path) = kept(name).map(|path| out.join(path))
-        else
-        {
+    for (name, bytes) in &scripts {
+        let Some(path) = kept(name).map(|path| out.join(path)) else {
             eprintln!("skipped {name}, its path leaves the output folder");
             continue;
         };
-        if let Some(parent) = path.parent()
-        {
+
+        if let Some(parent) = path.parent() {
             let _ = std::fs::create_dir_all(parent);
         }
-        if let Err(e) = std::fs::write(&path, bytes)
-        {
-            eprintln!("{}: {e}", path.display());
-            return ExitCode::from(2);
-        }
+
+        write(&path, bytes)?;
         written += 1;
-        if cinnabar::carve::what(bytes).is_none()
-        {
+
+        if cinnabar::carve::what(bytes).is_none() {
             continue;
         }
-        match read_back(bytes, game, false)
-        {
-            Ok(source) => match std::fs::write(path.with_extension("gsc"), source)
-            {
+
+        match read_back(bytes, game, false) {
+            Ok(source) => match std::fs::write(path.with_extension("gsc"), source) {
                 Ok(()) => sourced += 1,
                 Err(e) => eprintln!("{}: {e}", path.with_extension("gsc").display()),
             },
             Err(why) => eprintln!("{name}: {why}"),
         }
     }
+
     println!("wrote {written} scripts into {} and decompiled {sourced}", out.display());
-    ExitCode::SUCCESS
+
+    Ok(())
 }

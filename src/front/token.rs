@@ -1,8 +1,8 @@
 use crate::fault::Span;
+use crate::text::Text;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub enum Kind
-{
+pub enum Kind {
     Eos,
     Hash,
     DevBegin,
@@ -115,8 +115,7 @@ pub enum Kind
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Spacing
-{
+pub enum Spacing {
     None,
     Null,
     Back,
@@ -124,141 +123,38 @@ pub enum Spacing
 }
 
 #[derive(Clone, Debug)]
-pub struct Token
-{
+pub struct Token {
     pub kind: Kind,
     pub space: Spacing,
     pub span: Span,
-    pub data: String,
+    pub data: Text,
 }
 
-impl Token
-{
-    pub fn new(kind: Kind, space: Spacing, span: Span) -> Token
-    {
+impl Token {
+    pub fn new(kind: Kind, space: Spacing, span: Span) -> Token {
         Token {
             kind,
             space,
             span,
-            data: String::new(),
+            data: Text::new(),
         }
     }
 
-    pub fn with(kind: Kind, space: Spacing, span: Span, data: String) -> Token
-    {
+    pub fn with(kind: Kind, space: Spacing, span: Span, data: Text) -> Token {
         Token { kind, space, span, data }
     }
 
-    pub fn spelling(&self) -> String
-    {
-        let text = match self.kind
-        {
-            Kind::Plus => "+",
-            Kind::Minus => "-",
-            Kind::Star => "*",
-            Kind::Div => "/",
-            Kind::Mod => "%",
-            Kind::BitOr => "|",
-            Kind::BitAnd => "&",
-            Kind::BitExOr => "^",
-            Kind::Shl => "<<",
-            Kind::Shr => ">>",
-            Kind::Assign => "=",
-            Kind::PlusEq => "+=",
-            Kind::MinusEq => "-=",
-            Kind::StarEq => "*=",
-            Kind::DivEq => "/=",
-            Kind::ModEq => "%=",
-            Kind::BitOrEq => "|=",
-            Kind::BitAndEq => "&=",
-            Kind::BitExOrEq => "^=",
-            Kind::ShlEq => "<<=",
-            Kind::ShrEq => ">>=",
-            Kind::Inc => "++",
-            Kind::Dec => "--",
-            Kind::Gt => ">",
-            Kind::Lt => "<",
-            Kind::Ge => ">=",
-            Kind::Le => "<=",
-            Kind::Ne => "!=",
-            Kind::Eq => "==",
-            Kind::Or => "||",
-            Kind::And => "&&",
-            Kind::Tilde => "~",
-            Kind::Bang => "!",
-            Kind::QMark => "?",
-            Kind::Colon => ":",
-            Kind::Sharp => "#",
-            Kind::Comma => ",",
-            Kind::Dot => ".",
-            Kind::DoubleDot => "..",
-            Kind::Ellipsis => "...",
-            Kind::Semicolon => ";",
-            Kind::DoubleColon => "::",
-            Kind::LBracket => "{",
-            Kind::RBracket => "}",
-            Kind::LBrace => "[",
-            Kind::RBrace => "]",
-            Kind::LParen => "(",
-            Kind::RParen => ")",
-            Kind::Name | Kind::Path | Kind::Str | Kind::IStr | Kind::Int | Kind::Flt => return self.data.clone(),
-            Kind::DevBegin => "/#",
-            Kind::DevEnd => "#/",
-            Kind::Inline => "#inline",
-            Kind::Include => "#include",
-            Kind::UsingTree => "#using_animtree",
-            Kind::Animtree => "#animtree",
-            Kind::Endon | Kind::ChildThread => "endon",
-            Kind::Notify => "notify",
-            Kind::Wait => "wait",
-            Kind::Waittill => "waittill",
-            Kind::Waittillmatch => "waittillmatch",
-            Kind::Waittillframeend => "waittillframeend",
-            Kind::Waitframe => "waitframe",
-            Kind::If => "if",
-            Kind::Else => "else",
-            Kind::Do => "do",
-            Kind::While => "while",
-            Kind::For => "for",
-            Kind::Foreach => "foreach",
-            Kind::In => "in",
-            Kind::Switch => "switch",
-            Kind::Case => "case",
-            Kind::Default => "default",
-            Kind::Break => "break",
-            Kind::Continue => "continue",
-            Kind::Return => "return",
-            Kind::Breakpoint => "breakpoint",
-            Kind::ProfBegin => "prof_begin",
-            Kind::ProfEnd => "prof_end",
-            Kind::Assert => "assert",
-            Kind::AssertEx => "assertex",
-            Kind::AssertMsg => "assertmsg",
-            Kind::Thread => "thread",
-            Kind::ThisThread => "thisthread",
-            Kind::Call => "call",
-            Kind::True => "true",
-            Kind::False => "false",
-            Kind::Undefined => "undefined",
-            Kind::Size => "size",
-            Kind::Game => "game",
-            Kind::SelfKw => "self",
-            Kind::Anim => "anim",
-            Kind::Level => "level",
-            Kind::IsDefined => "isdefined",
-            Kind::IsTrue => "istrue",
-            _ => "*INTERNAL*",
-        };
-        text.to_string()
+    pub fn spelling(&self) -> &str {
+        match self.kind {
+            Kind::Name | Kind::Path | Kind::Str | Kind::IStr | Kind::Int | Kind::Flt => &self.data,
+            kind => kind.name(),
+        }
     }
 }
 
-impl Kind
-{
-    pub fn name(self) -> &'static str
-    {
-        match self
-        {
+impl Kind {
+    pub fn name(self) -> &'static str {
+        match self {
             Kind::Eos => "end of file",
             Kind::Hash => "#",
             Kind::DevBegin => "/#",
@@ -370,10 +266,8 @@ impl Kind
     }
 }
 
-pub fn keyword(name: &str) -> Option<Kind>
-{
-    let kind = match name
-    {
+pub fn keyword(name: &str) -> Option<Kind> {
+    let kind = match name {
         "endon" => Kind::Endon,
         "notify" => Kind::Notify,
         "wait" => Kind::Wait,
@@ -416,25 +310,21 @@ pub fn keyword(name: &str) -> Option<Kind>
         "istrue" => Kind::IsTrue,
         _ => return None,
     };
+
     Some(kind)
 }
 
-pub fn canon_in_place(text: &mut String)
-{
-    if text.starts_with("_id_") || text.starts_with("_func_") || text.starts_with("_meth_")
-    {
+pub fn stands_in(name: &str) -> bool {
+    name.starts_with("_id_") || name.starts_with("_func_") || name.starts_with("_meth_")
+}
+
+pub fn canon_in_place(text: &mut Text) {
+    if stands_in(text) {
         return;
     }
-    let bytes = unsafe { text.as_bytes_mut() };
-    for b in bytes
-    {
-        if *b == b'\\'
-        {
-            *b = b'/';
-        }
-        else if b.is_ascii_uppercase()
-        {
-            *b += 32;
-        }
+
+    text.make_ascii_lowercase();
+    if text.contains('\\') {
+        *text = text.replace('\\', "/").into();
     }
 }

@@ -5,3 +5,4 @@ pub mod preprocessor;
 pub mod token;
 
 pub use parser::{Front, parse};
+pub use preprocessor::command_line;

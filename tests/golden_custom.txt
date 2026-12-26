@@ -1,0 +1,239 @@
+# gsc-tool main's own output for each script of tests/custom and each game but iw9, with the functions, methods
+# and defines of tests/custom/given.txt added to it, from tools/oracle/older.sh (see docs/testing.md):
+# script game build, then each of bytecode, stack, devmap, listing, decompile as length and fnv-1a 64,
+# or fail, the line, the column and gsc-tool's words; iw8 and s4 without the devmap and the column, whose
+# places cinnabar takes from old_code
+again.gsc iw5 dev fail 1 9 macro redefinition
+again.gsc iw5 prod fail 1 9 macro redefinition
+again.gsc iw6 dev fail 1 9 macro redefinition
+again.gsc iw6 prod fail 1 9 macro redefinition
+again.gsc iw7 dev fail 1 9 macro redefinition
+again.gsc iw7 prod fail 1 9 macro redefinition
+again.gsc s1 dev fail 1 9 macro redefinition
+again.gsc s1 prod fail 1 9 macro redefinition
+again.gsc s2 dev fail 1 9 macro redefinition
+again.gsc s2 prod fail 1 9 macro redefinition
+again.gsc h1 dev fail 1 9 macro redefinition
+again.gsc h1 prod fail 1 9 macro redefinition
+again.gsc h2 dev fail 1 9 macro redefinition
+again.gsc h2 prod fail 1 9 macro redefinition
+again.gsc iw8 dev fail 1 - macro redefinition
+again.gsc iw8 prod fail 1 - macro redefinition
+again.gsc s4 dev fail 1 - macro redefinition
+again.gsc s4 prod fail 1 - macro redefinition
+aliases.gsc iw5 dev 35 daa78ed1f52c764b 8 96bfd76c5f817cdb 100 03ed1865c496dd92 274 c4843f28fca4ce29 94 5251c552831dfac5
+aliases.gsc iw5 prod 35 daa78ed1f52c764b 8 96bfd76c5f817cdb 4 4d25767f9dce13f5 274 c4843f28fca4ce29 94 5251c552831dfac5
+aliases.gsc iw6 dev 37 630feffcf2985927 8 956cc9aebddc1d11 100 198bf125ac1acf18 274 c4843f28fca4ce29 94 5251c552831dfac5
+aliases.gsc iw6 prod 37 630feffcf2985927 8 956cc9aebddc1d11 4 4d25767f9dce13f5 274 c4843f28fca4ce29 94 5251c552831dfac5
+aliases.gsc iw7 dev 37 23dc284a34291531 10 9bb80f8708b1a265 100 198bf125ac1acf18 274 c4843f28fca4ce29 94 5251c552831dfac5
+aliases.gsc iw7 prod 37 23dc284a34291531 10 9bb80f8708b1a265 4 4d25767f9dce13f5 274 c4843f28fca4ce29 94 5251c552831dfac5
+aliases.gsc s1 dev 37 b085539c9f7a8fc2 8 dabfe457f14fd83c 100 198bf125ac1acf18 274 c4843f28fca4ce29 94 5251c552831dfac5
+aliases.gsc s1 prod 37 b085539c9f7a8fc2 8 dabfe457f14fd83c 4 4d25767f9dce13f5 274 c4843f28fca4ce29 94 5251c552831dfac5
+aliases.gsc s2 dev 37 197773bb53dfc9ee 8 aee65d96d04c1850 100 198bf125ac1acf18 274 c4843f28fca4ce29 94 5251c552831dfac5
+aliases.gsc s2 prod 37 197773bb53dfc9ee 8 aee65d96d04c1850 4 4d25767f9dce13f5 274 c4843f28fca4ce29 94 5251c552831dfac5
+aliases.gsc h1 dev 37 f70a881bb1ccd591 8 5baeb4369931b038 100 198bf125ac1acf18 274 c4843f28fca4ce29 94 5251c552831dfac5
+aliases.gsc h1 prod 37 f70a881bb1ccd591 8 5baeb4369931b038 4 4d25767f9dce13f5 274 c4843f28fca4ce29 94 5251c552831dfac5
+aliases.gsc h2 dev 37 fea34f78ad2d41e3 8 386f184f991def7b 100 198bf125ac1acf18 274 c4843f28fca4ce29 94 5251c552831dfac5
+aliases.gsc h2 prod 37 fea34f78ad2d41e3 8 386f184f991def7b 4 4d25767f9dce13f5 274 c4843f28fca4ce29 94 5251c552831dfac5
+aliases.gsc iw8 dev 37 a0a14004f5140428 10 a7e427510446a55f - 274 c4843f28fca4ce29 94 5251c552831dfac5
+aliases.gsc iw8 prod 37 a0a14004f5140428 10 a7e427510446a55f - 274 c4843f28fca4ce29 94 5251c552831dfac5
+aliases.gsc s4 dev 37 fb3421160aaf622f 10 c2358a17cbeabb50 - 274 c4843f28fca4ce29 94 5251c552831dfac5
+aliases.gsc s4 prod 37 fb3421160aaf622f 10 c2358a17cbeabb50 - 274 c4843f28fca4ce29 94 5251c552831dfac5
+calls.gsc iw5 dev 89 9c973fbbf798d54d 19 1c10a2ecc77aa824 364 054d6490ae02e1a5 1047 cdc8aabc41d46ac0 340 35988f5837ce54d4
+calls.gsc iw5 prod 89 9c973fbbf798d54d 19 1c10a2ecc77aa824 4 4d25767f9dce13f5 1047 cdc8aabc41d46ac0 340 35988f5837ce54d4
+calls.gsc iw6 dev 91 64978c5a7b6f511b 19 d42ed7e09216326a 364 b2ea7fa2e6e7a6f5 1047 8277301753c344b0 340 35988f5837ce54d4
+calls.gsc iw6 prod 91 64978c5a7b6f511b 19 d42ed7e09216326a 4 4d25767f9dce13f5 1047 8277301753c344b0 340 35988f5837ce54d4
+calls.gsc iw7 dev 97 60461837b2519dbd 23 9b44f4070ffeae44 364 2320fd0b425ea86f 1047 caad9722ff2be6b0 340 35988f5837ce54d4
+calls.gsc iw7 prod 97 60461837b2519dbd 23 9b44f4070ffeae44 4 4d25767f9dce13f5 1047 caad9722ff2be6b0 340 35988f5837ce54d4
+calls.gsc s1 dev 91 ce21b8cfefb54c23 19 17011ab5b29b23d5 364 b2ea7fa2e6e7a6f5 1047 8277301753c344b0 340 35988f5837ce54d4
+calls.gsc s1 prod 91 ce21b8cfefb54c23 19 17011ab5b29b23d5 4 4d25767f9dce13f5 1047 8277301753c344b0 340 35988f5837ce54d4
+calls.gsc s2 dev 90 51416ed7682a3b69 19 46724a6e1fe514d0 356 f82e2e3833b3492c 1041 ca54528d56f74858 340 35988f5837ce54d4
+calls.gsc s2 prod 90 51416ed7682a3b69 19 46724a6e1fe514d0 4 4d25767f9dce13f5 1041 ca54528d56f74858 340 35988f5837ce54d4
+calls.gsc h1 dev 91 67195ee0f61e8465 19 e2147b0625db6639 364 b2ea7fa2e6e7a6f5 1047 8277301753c344b0 340 35988f5837ce54d4
+calls.gsc h1 prod 91 67195ee0f61e8465 19 e2147b0625db6639 4 4d25767f9dce13f5 1047 8277301753c344b0 340 35988f5837ce54d4
+calls.gsc h2 dev 91 4e3d59bd796f35bd 19 d0e141c94c483f28 364 b2ea7fa2e6e7a6f5 1047 8277301753c344b0 340 35988f5837ce54d4
+calls.gsc h2 prod 91 4e3d59bd796f35bd 19 d0e141c94c483f28 4 4d25767f9dce13f5 1047 8277301753c344b0 340 35988f5837ce54d4
+calls.gsc iw8 dev 96 af3ccabd56ac215f 23 36648a260a1186bf - 1041 0198f9515b47111c 340 35988f5837ce54d4
+calls.gsc iw8 prod 96 af3ccabd56ac215f 23 36648a260a1186bf - 1041 0198f9515b47111c 340 35988f5837ce54d4
+calls.gsc s4 dev 96 b045b389fb4b8b17 23 72a1d21a0c15a936 - 1041 0198f9515b47111c 340 35988f5837ce54d4
+calls.gsc s4 prod 96 b045b389fb4b8b17 23 72a1d21a0c15a936 - 1041 0198f9515b47111c 340 35988f5837ce54d4
+defines.gsc iw5 dev 48 cb55cfc0daa07bef 77 c9354a8b8a0f7568 212 13e5fae5f959955d 714 3de6fdb8e5b20408 244 09482437fc060123
+defines.gsc iw5 prod 48 cb55cfc0daa07bef 77 c9354a8b8a0f7568 4 4d25767f9dce13f5 714 3de6fdb8e5b20408 244 09482437fc060123
+defines.gsc iw6 dev 62 ec8780aca43b7a66 77 d1fbf4fab85c0bb9 212 d62098188cfa6771 714 61381bd00157d315 244 1eaeac9e6b01fd20
+defines.gsc iw6 prod 62 ec8780aca43b7a66 77 d1fbf4fab85c0bb9 4 4d25767f9dce13f5 714 61381bd00157d315 244 1eaeac9e6b01fd20
+defines.gsc iw7 dev 62 ec8780aca43b7a66 83 48c2bda5b278b528 212 90df2e2ae853a2a1 714 cd4bd60d039fbd22 244 95233eb3cd1a439d
+defines.gsc iw7 prod 62 ec8780aca43b7a66 83 48c2bda5b278b528 4 4d25767f9dce13f5 714 cd4bd60d039fbd22 244 95233eb3cd1a439d
+defines.gsc s1 dev 62 89807df7c25e1742 76 75fdc547552ab772 212 3d62870a908f32a1 713 413fd38127325faf 243 b804c47ec5a582f4
+defines.gsc s1 prod 62 89807df7c25e1742 76 75fdc547552ab772 4 4d25767f9dce13f5 713 413fd38127325faf 243 b804c47ec5a582f4
+defines.gsc s2 dev 62 89807df7c25e1742 76 dfc5b3f8ad4391d9 212 8d03f52984b55291 713 b2d3984d9d7f5b0e 243 b0333630b33c2f37
+defines.gsc s2 prod 62 89807df7c25e1742 76 dfc5b3f8ad4391d9 4 4d25767f9dce13f5 713 b2d3984d9d7f5b0e 243 b0333630b33c2f37
+defines.gsc h1 dev 62 89807df7c25e1742 76 b09c6c097d75156b 212 6935593ec1701211 713 b6d2163215bbe8b8 243 b06525119fe9d29d
+defines.gsc h1 prod 62 89807df7c25e1742 76 b09c6c097d75156b 4 4d25767f9dce13f5 713 b6d2163215bbe8b8 243 b06525119fe9d29d
+defines.gsc h2 dev 62 89807df7c25e1742 76 b47da92bdc81aac7 212 39874e092cf0e291 713 05aeba261eda8085 243 ced51bec670dc7ce
+defines.gsc h2 prod 62 89807df7c25e1742 76 b47da92bdc81aac7 4 4d25767f9dce13f5 713 05aeba261eda8085 243 ced51bec670dc7ce
+defines.gsc iw8 dev 62 d7fbad89838ad6d9 87 8b4ae99cee2c1db0 - 714 a03d46583373f807 244 bfe9d19d39405dd2
+defines.gsc iw8 prod 62 d7fbad89838ad6d9 87 8b4ae99cee2c1db0 - 714 a03d46583373f807 244 bfe9d19d39405dd2
+defines.gsc s4 dev 62 d7fbad89838ad6d9 86 58538828e48eabc8 - 713 cb9cc2a780a97b98 243 dfa98dbb85f2f595
+defines.gsc s4 prod 62 d7fbad89838ad6d9 86 58538828e48eabc8 - 713 cb9cc2a780a97b98 243 dfa98dbb85f2f595
+engine.gsc iw5 dev fail 3 17 unexpected token '+'
+engine.gsc iw5 prod fail 3 17 unexpected token '+'
+engine.gsc iw6 dev fail 3 13 local variable 'iw5' not found
+engine.gsc iw6 prod fail 3 13 local variable 'iw5' not found
+engine.gsc iw7 dev fail 3 13 local variable 'iw5' not found
+engine.gsc iw7 prod fail 3 13 local variable 'iw5' not found
+engine.gsc s1 dev fail 3 13 local variable 'iw5' not found
+engine.gsc s1 prod fail 3 13 local variable 'iw5' not found
+engine.gsc s2 dev fail 3 13 local variable 'iw5' not found
+engine.gsc s2 prod fail 3 13 local variable 'iw5' not found
+engine.gsc h1 dev fail 3 21 unexpected token ';'
+engine.gsc h1 prod fail 3 21 unexpected token ';'
+engine.gsc h2 dev fail 3 13 local variable 'iw5' not found
+engine.gsc h2 prod fail 3 13 local variable 'iw5' not found
+engine.gsc iw8 dev fail 3 - local variable 'iw5' not found
+engine.gsc iw8 prod fail 3 - local variable 'iw5' not found
+engine.gsc s4 dev fail 3 - local variable 'iw5' not found
+engine.gsc s4 prod fail 3 - local variable 'iw5' not found
+inline.gsc iw5 dev 14 959ba967af300376 13 a09040f8cc48f3ce 68 e30bd597ed8e3ea4 211 1db65b48f377931f 64 7446905bae62224e
+inline.gsc iw5 prod 14 959ba967af300376 13 a09040f8cc48f3ce 4 4d25767f9dce13f5 211 1db65b48f377931f 64 7446905bae62224e
+inline.gsc iw6 dev 16 7d759916324d365a 13 edd285916394e24c 68 06316b493e5ee538 211 1db65b48f377931f 64 7446905bae62224e
+inline.gsc iw6 prod 16 7d759916324d365a 13 edd285916394e24c 4 4d25767f9dce13f5 211 1db65b48f377931f 64 7446905bae62224e
+inline.gsc iw7 dev 16 7d759916324d365a 15 2212aa6da2a736f4 68 06316b493e5ee538 211 1db65b48f377931f 64 7446905bae62224e
+inline.gsc iw7 prod 16 7d759916324d365a 15 2212aa6da2a736f4 4 4d25767f9dce13f5 211 1db65b48f377931f 64 7446905bae62224e
+inline.gsc s1 dev 16 fb2e6be65aa8f0ca 13 04d4eaf15e55e9fb 68 06316b493e5ee538 211 1db65b48f377931f 64 7446905bae62224e
+inline.gsc s1 prod 16 fb2e6be65aa8f0ca 13 04d4eaf15e55e9fb 4 4d25767f9dce13f5 211 1db65b48f377931f 64 7446905bae62224e
+inline.gsc s2 dev 16 fb2e6be65aa8f0ca 13 72b495d41ee33ef3 68 06316b493e5ee538 211 1db65b48f377931f 64 7446905bae62224e
+inline.gsc s2 prod 16 fb2e6be65aa8f0ca 13 72b495d41ee33ef3 4 4d25767f9dce13f5 211 1db65b48f377931f 64 7446905bae62224e
+inline.gsc h1 dev 16 fb2e6be65aa8f0ca 13 bed68ceac63fb02f 68 06316b493e5ee538 211 1db65b48f377931f 64 7446905bae62224e
+inline.gsc h1 prod 16 fb2e6be65aa8f0ca 13 bed68ceac63fb02f 4 4d25767f9dce13f5 211 1db65b48f377931f 64 7446905bae62224e
+inline.gsc h2 dev 16 fb2e6be65aa8f0ca 13 291ec36e524fad1a 68 06316b493e5ee538 211 1db65b48f377931f 64 7446905bae62224e
+inline.gsc h2 prod 16 fb2e6be65aa8f0ca 13 291ec36e524fad1a 4 4d25767f9dce13f5 211 1db65b48f377931f 64 7446905bae62224e
+inline.gsc iw8 dev 16 0e47b78994a982b4 15 90120ff8a111fdfe - 211 1db65b48f377931f 64 7446905bae62224e
+inline.gsc iw8 prod 16 0e47b78994a982b4 15 90120ff8a111fdfe - 211 1db65b48f377931f 64 7446905bae62224e
+inline.gsc s4 dev 16 0e47b78994a982b4 15 27305e9e84a80c1f - 211 1db65b48f377931f 64 7446905bae62224e
+inline.gsc s4 prod 16 0e47b78994a982b4 15 27305e9e84a80c1f - 211 1db65b48f377931f 64 7446905bae62224e
+latin.gsc iw5 dev 33 7171a54d4eb30bb6 21 e18a5fe903be5eac 140 3906e8f6d5802c0d 386 4b53d35a4a5b1100 127 f5dcb0d93d875bf8
+latin.gsc iw5 prod 33 7171a54d4eb30bb6 21 e18a5fe903be5eac 4 4d25767f9dce13f5 386 4b53d35a4a5b1100 127 f5dcb0d93d875bf8
+latin.gsc iw6 dev 41 57a3f4f9b30079f7 21 5801ca65ef927ab8 140 00eacb74c02ef69d 386 4b53d35a4a5b1100 127 f5dcb0d93d875bf8
+latin.gsc iw6 prod 41 57a3f4f9b30079f7 21 5801ca65ef927ab8 4 4d25767f9dce13f5 386 4b53d35a4a5b1100 127 f5dcb0d93d875bf8
+latin.gsc iw7 dev 41 57a3f4f9b30079f7 23 9767a353002a0dc4 140 00eacb74c02ef69d 386 4b53d35a4a5b1100 127 f5dcb0d93d875bf8
+latin.gsc iw7 prod 41 57a3f4f9b30079f7 23 9767a353002a0dc4 4 4d25767f9dce13f5 386 4b53d35a4a5b1100 127 f5dcb0d93d875bf8
+latin.gsc s1 dev 41 17dadae5250ca98d 21 9d7a3df59cae8703 140 00eacb74c02ef69d 386 4b53d35a4a5b1100 127 f5dcb0d93d875bf8
+latin.gsc s1 prod 41 17dadae5250ca98d 21 9d7a3df59cae8703 4 4d25767f9dce13f5 386 4b53d35a4a5b1100 127 f5dcb0d93d875bf8
+latin.gsc s2 dev 41 17dadae5250ca98d 21 08d9f554112cf5ef 140 00eacb74c02ef69d 386 4b53d35a4a5b1100 127 f5dcb0d93d875bf8
+latin.gsc s2 prod 41 17dadae5250ca98d 21 08d9f554112cf5ef 4 4d25767f9dce13f5 386 4b53d35a4a5b1100 127 f5dcb0d93d875bf8
+latin.gsc h1 dev 41 17dadae5250ca98d 21 d462c5e0f7337a4f 140 00eacb74c02ef69d 386 4b53d35a4a5b1100 127 f5dcb0d93d875bf8
+latin.gsc h1 prod 41 17dadae5250ca98d 21 d462c5e0f7337a4f 4 4d25767f9dce13f5 386 4b53d35a4a5b1100 127 f5dcb0d93d875bf8
+latin.gsc h2 dev 41 17dadae5250ca98d 21 72e6c227324c52a2 140 00eacb74c02ef69d 386 4b53d35a4a5b1100 127 f5dcb0d93d875bf8
+latin.gsc h2 prod 41 17dadae5250ca98d 21 72e6c227324c52a2 4 4d25767f9dce13f5 386 4b53d35a4a5b1100 127 f5dcb0d93d875bf8
+latin.gsc iw8 dev 41 e0ddab84a1505102 23 0fe7fd84c040b0e6 - 386 4b53d35a4a5b1100 127 f5dcb0d93d875bf8
+latin.gsc iw8 prod 41 e0ddab84a1505102 23 0fe7fd84c040b0e6 - 386 4b53d35a4a5b1100 127 f5dcb0d93d875bf8
+latin.gsc s4 dev 41 e0ddab84a1505102 23 60faefe6cdbdd977 - 386 4b53d35a4a5b1100 127 f5dcb0d93d875bf8
+latin.gsc s4 prod 41 e0ddab84a1505102 23 60faefe6cdbdd977 - 386 4b53d35a4a5b1100 127 f5dcb0d93d875bf8
+latin_wrong.gsc iw5 dev fail 3 28 local variable 'y' not found
+latin_wrong.gsc iw5 prod fail 3 28 local variable 'y' not found
+latin_wrong.gsc iw6 dev fail 3 28 local variable 'y' not found
+latin_wrong.gsc iw6 prod fail 3 28 local variable 'y' not found
+latin_wrong.gsc iw7 dev fail 3 28 local variable 'y' not found
+latin_wrong.gsc iw7 prod fail 3 28 local variable 'y' not found
+latin_wrong.gsc s1 dev fail 3 28 local variable 'y' not found
+latin_wrong.gsc s1 prod fail 3 28 local variable 'y' not found
+latin_wrong.gsc s2 dev fail 3 28 local variable 'y' not found
+latin_wrong.gsc s2 prod fail 3 28 local variable 'y' not found
+latin_wrong.gsc h1 dev fail 3 28 local variable 'y' not found
+latin_wrong.gsc h1 prod fail 3 28 local variable 'y' not found
+latin_wrong.gsc h2 dev fail 3 28 local variable 'y' not found
+latin_wrong.gsc h2 prod fail 3 28 local variable 'y' not found
+latin_wrong.gsc iw8 dev fail 3 - local variable 'y' not found
+latin_wrong.gsc iw8 prod fail 3 - local variable 'y' not found
+latin_wrong.gsc s4 dev fail 3 - local variable 'y' not found
+latin_wrong.gsc s4 prod fail 3 - local variable 'y' not found
+pointers.gsc iw5 dev 43 46f5610a3acfc5d9 6 e174ee99b58d35e3 196 22ae991ab4fdb614 686 474b6daef08b0fb9 203 dd7d7e30fac7c6df
+pointers.gsc iw5 prod 43 46f5610a3acfc5d9 6 e174ee99b58d35e3 4 4d25767f9dce13f5 686 474b6daef08b0fb9 203 dd7d7e30fac7c6df
+pointers.gsc iw6 dev 43 8aa3391794e9208c 6 e36f1599b73b0f4b 196 22ae991ab4fdb614 686 474b6daef08b0fb9 203 dd7d7e30fac7c6df
+pointers.gsc iw6 prod 43 8aa3391794e9208c 6 e36f1599b73b0f4b 4 4d25767f9dce13f5 686 474b6daef08b0fb9 203 dd7d7e30fac7c6df
+pointers.gsc iw7 dev 49 66d66a8dbfff5ca0 8 659408abdda3cab9 196 c3a47e9cb862b1c6 686 474b6daef08b0fb9 203 dd7d7e30fac7c6df
+pointers.gsc iw7 prod 49 66d66a8dbfff5ca0 8 659408abdda3cab9 4 4d25767f9dce13f5 686 474b6daef08b0fb9 203 dd7d7e30fac7c6df
+pointers.gsc s1 dev 43 7d4f210f59448ea8 6 e18cc099b5a1799a 196 22ae991ab4fdb614 686 474b6daef08b0fb9 203 dd7d7e30fac7c6df
+pointers.gsc s1 prod 43 7d4f210f59448ea8 6 e18cc099b5a1799a 4 4d25767f9dce13f5 686 474b6daef08b0fb9 203 dd7d7e30fac7c6df
+pointers.gsc s2 dev 43 253ef3e3c87294d2 20 744d3b874a030ab2 196 22ae991ab4fdb614 686 474b6daef08b0fb9 203 dd7d7e30fac7c6df
+pointers.gsc s2 prod 43 253ef3e3c87294d2 20 744d3b874a030ab2 4 4d25767f9dce13f5 686 474b6daef08b0fb9 203 dd7d7e30fac7c6df
+pointers.gsc h1 dev 43 e9e8112cce8572c7 6 e19a5899b5ad063e 196 22ae991ab4fdb614 686 474b6daef08b0fb9 203 dd7d7e30fac7c6df
+pointers.gsc h1 prod 43 e9e8112cce8572c7 6 e19a5899b5ad063e 4 4d25767f9dce13f5 686 474b6daef08b0fb9 203 dd7d7e30fac7c6df
+pointers.gsc h2 dev 43 52dccb3288a4b081 6 e196f299b5aa2315 196 22ae991ab4fdb614 686 474b6daef08b0fb9 203 dd7d7e30fac7c6df
+pointers.gsc h2 prod 43 52dccb3288a4b081 6 e196f299b5aa2315 4 4d25767f9dce13f5 686 474b6daef08b0fb9 203 dd7d7e30fac7c6df
+pointers.gsc iw8 dev 49 aa7784262db8587a 8 28dd9fefec6b4ceb - 686 474b6daef08b0fb9 203 dd7d7e30fac7c6df
+pointers.gsc iw8 prod 49 aa7784262db8587a 8 28dd9fefec6b4ceb - 686 474b6daef08b0fb9 203 dd7d7e30fac7c6df
+pointers.gsc s4 dev 49 63379c032bdbd1e4 26 b99584ce9ceae0d0 - 686 474b6daef08b0fb9 203 dd7d7e30fac7c6df
+pointers.gsc s4 prod 49 63379c032bdbd1e4 26 b99584ce9ceae0d0 - 686 474b6daef08b0fb9 203 dd7d7e30fac7c6df
+taken.gsc iw5 dev fail 6 1 function name 'mymod_print' already defined as builtin
+taken.gsc iw5 prod fail 6 1 function name 'mymod_print' already defined as builtin
+taken.gsc iw6 dev fail 6 1 function name 'mymod_print' already defined as builtin
+taken.gsc iw6 prod fail 6 1 function name 'mymod_print' already defined as builtin
+taken.gsc iw7 dev fail 6 1 function name 'mymod_print' already defined as builtin
+taken.gsc iw7 prod fail 6 1 function name 'mymod_print' already defined as builtin
+taken.gsc s1 dev fail 6 1 function name 'mymod_print' already defined as builtin
+taken.gsc s1 prod fail 6 1 function name 'mymod_print' already defined as builtin
+taken.gsc s2 dev fail 6 1 function name 'mymod_print' already defined as builtin
+taken.gsc s2 prod fail 6 1 function name 'mymod_print' already defined as builtin
+taken.gsc h1 dev fail 6 1 function name 'mymod_print' already defined as builtin
+taken.gsc h1 prod fail 6 1 function name 'mymod_print' already defined as builtin
+taken.gsc h2 dev fail 6 1 function name 'mymod_print' already defined as builtin
+taken.gsc h2 prod fail 6 1 function name 'mymod_print' already defined as builtin
+taken.gsc iw8 dev fail 6 - function name 'mymod_print' already defined as builtin
+taken.gsc iw8 prod fail 6 - function name 'mymod_print' already defined as builtin
+taken.gsc s4 dev fail 6 - function name 'mymod_print' already defined as builtin
+taken.gsc s4 prod fail 6 - function name 'mymod_print' already defined as builtin
+threads.gsc iw5 dev fail 3 12 builtin calls can't be threaded
+threads.gsc iw5 prod fail 3 12 builtin calls can't be threaded
+threads.gsc iw6 dev fail 3 12 builtin calls can't be threaded
+threads.gsc iw6 prod fail 3 12 builtin calls can't be threaded
+threads.gsc iw7 dev fail 3 12 builtin calls can't be threaded
+threads.gsc iw7 prod fail 3 12 builtin calls can't be threaded
+threads.gsc s1 dev fail 3 12 builtin calls can't be threaded
+threads.gsc s1 prod fail 3 12 builtin calls can't be threaded
+threads.gsc s2 dev fail 3 12 builtin calls can't be threaded
+threads.gsc s2 prod fail 3 12 builtin calls can't be threaded
+threads.gsc h1 dev fail 3 12 builtin calls can't be threaded
+threads.gsc h1 prod fail 3 12 builtin calls can't be threaded
+threads.gsc h2 dev fail 3 12 builtin calls can't be threaded
+threads.gsc h2 prod fail 3 12 builtin calls can't be threaded
+threads.gsc iw8 dev fail 3 - builtin calls can't be threaded
+threads.gsc iw8 prod fail 3 - builtin calls can't be threaded
+threads.gsc s4 dev fail 3 - builtin calls can't be threaded
+threads.gsc s4 prod fail 3 - builtin calls can't be threaded
+unknown.gsc iw5 dev fail 4 5 couldn't determine function call type
+unknown.gsc iw5 prod fail 4 5 couldn't determine function call type
+unknown.gsc iw6 dev fail 4 5 couldn't determine function call type
+unknown.gsc iw6 prod fail 4 5 couldn't determine function call type
+unknown.gsc iw7 dev fail 4 5 couldn't determine function call type
+unknown.gsc iw7 prod fail 4 5 couldn't determine function call type
+unknown.gsc s1 dev fail 4 5 couldn't determine function call type
+unknown.gsc s1 prod fail 4 5 couldn't determine function call type
+unknown.gsc s2 dev fail 4 5 couldn't determine function call type
+unknown.gsc s2 prod fail 4 5 couldn't determine function call type
+unknown.gsc h1 dev fail 4 5 couldn't determine function call type
+unknown.gsc h1 prod fail 4 5 couldn't determine function call type
+unknown.gsc h2 dev fail 4 5 couldn't determine function call type
+unknown.gsc h2 prod fail 4 5 couldn't determine function call type
+unknown.gsc iw8 dev fail 4 - couldn't determine function call type
+unknown.gsc iw8 prod fail 4 - couldn't determine function call type
+unknown.gsc s4 dev fail 4 - couldn't determine function call type
+unknown.gsc s4 prod fail 4 - couldn't determine function call type
+without.gsc iw5 dev 7 ab1c612557bf0d9f 6 1e0e4a944d298a2f 36 54bc222cec101257 104 a1296bda600d332f 27 58f731f810e385ad
+without.gsc iw5 prod 7 ab1c612557bf0d9f 6 1e0e4a944d298a2f 4 4d25767f9dce13f5 104 a1296bda600d332f 27 58f731f810e385ad
+without.gsc iw6 dev 7 512c34f4f672c4d1 6 1c1a71944b80a0ff 36 54bc222cec101257 104 a1296bda600d332f 27 58f731f810e385ad
+without.gsc iw6 prod 7 512c34f4f672c4d1 6 1c1a71944b80a0ff 4 4d25767f9dce13f5 104 a1296bda600d332f 27 58f731f810e385ad
+without.gsc iw7 dev 7 512c34f4f672c4d1 8 97603b091de2e643 36 54bc222cec101257 104 a1296bda600d332f 27 58f731f810e385ad
+without.gsc iw7 prod 7 512c34f4f672c4d1 8 97603b091de2e643 4 4d25767f9dce13f5 104 a1296bda600d332f 27 58f731f810e385ad
+without.gsc s1 dev 7 19fbaec219c1eeec 6 1e5c74944d6bf2de 36 54bc222cec101257 104 a1296bda600d332f 27 58f731f810e385ad
+without.gsc s1 prod 7 19fbaec219c1eeec 6 1e5c74944d6bf2de 4 4d25767f9dce13f5 104 a1296bda600d332f 27 58f731f810e385ad
+without.gsc s2 dev 7 19fbaec219c1eeec 6 1c79de944bd1eeba 36 54bc222cec101257 104 a1296bda600d332f 27 58f731f810e385ad
+without.gsc s2 prod 7 19fbaec219c1eeec 6 1c79de944bd1eeba 4 4d25767f9dce13f5 104 a1296bda600d332f 27 58f731f810e385ad
+without.gsc h1 dev 7 19fbaec219c1eeec 6 1e4edc944d60663a 36 54bc222cec101257 104 a1296bda600d332f 27 58f731f810e385ad
+without.gsc h1 prod 7 19fbaec219c1eeec 6 1e4edc944d60663a 4 4d25767f9dce13f5 104 a1296bda600d332f 27 58f731f810e385ad
+without.gsc h2 dev 7 19fbaec219c1eeec 6 1e66a6944d749c59 36 54bc222cec101257 104 a1296bda600d332f 27 58f731f810e385ad
+without.gsc h2 prod 7 19fbaec219c1eeec 6 1e66a6944d749c59 4 4d25767f9dce13f5 104 a1296bda600d332f 27 58f731f810e385ad
+without.gsc iw8 dev 7 28c759a0ba321393 8 fdba4da68417a7cd - 104 a1296bda600d332f 27 58f731f810e385ad
+without.gsc iw8 prod 7 28c759a0ba321393 8 fdba4da68417a7cd - 104 a1296bda600d332f 27 58f731f810e385ad
+without.gsc s4 dev 7 28c759a0ba321393 8 1e9f68400910fb72 - 104 a1296bda600d332f 27 58f731f810e385ad
+without.gsc s4 prod 7 28c759a0ba321393 8 1e9f68400910fb72 - 104 a1296bda600d332f 27 58f731f810e385ad

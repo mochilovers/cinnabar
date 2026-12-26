@@ -4,29 +4,34 @@ pub mod decompile;
 pub mod disassembler;
 pub mod hash;
 pub mod lexer;
+pub mod names;
 pub mod object;
 pub mod opcode;
 pub mod order;
 pub mod parser;
+pub mod preprocessor;
+pub mod search;
 #[cfg(test)]
 mod tests;
 pub mod vm;
 
-use crate::{Backend, Build, Compiled, Mistake, Read};
-use lexer::{Preprocessor, Said};
+use crate::fault::Pos;
+use crate::names::{Heard, Kind, Own, Refused};
+use crate::{Assembly, Backend, Compiled, Job, Mistake};
+use lexer::Said;
+use preprocessor::Preprocessor;
 
-pub struct Jup
-{
+pub struct Jup {
     vm: &'static vm::Vm,
 }
 
 pub static JUP: Jup = Jup { vm: &vm::MWIII };
+pub static JUP_SP: Jup = Jup { vm: &vm::MWIII_SP };
 pub static BO6: Jup = Jup { vm: &vm::BO6 };
 pub static BO6_V1: Jup = Jup { vm: &vm::BO6_V1 };
 pub static BO7: Jup = Jup { vm: &vm::BO7 };
 
-fn mistake(s: Said) -> Mistake
-{
+fn mistake(s: Said) -> Mistake {
     Mistake {
         line: (s.pos.line as usize).max(1),
         col: (s.pos.col as usize).max(1),
@@ -35,109 +40,197 @@ fn mistake(s: Said) -> Mistake
 }
 
 #[cfg(test)]
-pub fn build_for(vm: &'static vm::Vm, source: &str, name: &str, dev: bool, read: Read, lenient: bool) -> Result<Vec<u8>, Said>
-{
-    build_defined(vm, source, name, dev, &[], read, lenient)
-}
-
-pub fn build_defined(
+pub fn build_for(
     vm: &'static vm::Vm,
     source: &str,
     name: &str,
     dev: bool,
-    defines: &[crate::Define],
-    read: Read,
+    read: &dyn Fn(&str) -> Option<String>,
     lenient: bool,
-) -> Result<Vec<u8>, Said>
-{
+) -> Result<Vec<u8>, Said> {
+    let options = crate::Options {
+        build: match dev {
+            true => crate::Build::Dev,
+            false => crate::Build::Prod,
+        },
+        lenient,
+        ..Default::default()
+    };
+
+    let job = Job {
+        source,
+        name,
+        options: &options,
+        own: None,
+        includes: &|name| read(name).into(),
+    };
+
+    build(vm, &job).map(|compiled| compiled.bytecode)
+}
+
+fn text(vm: &'static vm::Vm, job: &Job, printed: &mut Vec<Said>) -> Result<String, Said> {
     // StringContainer::AppendFile
-    let mut data = format!("{source}\n").into_bytes();
-    let mut printed = Vec::new();
-    let mut pre = Preprocessor::new(vm.defines, read, lenient, !dev);
-    for (define, text) in defines
-    {
-        if !vm.defines.contains(&define.as_str())
-        {
+    let mut data = format!("{}\n", job.source).into_bytes();
+    let mut pre = Preprocessor::new(vm.defines, job.includes, job.options.lenient, !job.dev());
+    for (define, text) in &job.options.defines {
+        if !vm.defines.contains(&define.as_str()) {
             pre.defines.insert(define.as_bytes().to_vec(), text.as_bytes().to_vec());
         }
     }
-    if !pre.run(&mut data, &mut printed)
-    {
+
+    if !pre.run(&mut data, printed) {
         return Err(first(printed, "error when applying preprocessor on data"));
     }
-    let text = match String::from_utf8(data)
-    {
-        Ok(text) => text,
-        Err(_) => return Err(lexer::said(1, 1, "utf-8 string contains an illegal byte sequence")),
-    };
-    let text = text.strip_prefix('\u{feff}').unwrap_or(&text);
-    let lexed = lexer::lex(text);
+
+    String::from_utf8(data).map_err(|_| lexer::said(1, 1, "utf-8 string contains an illegal byte sequence"))
+}
+
+fn tokens<'a>(text: &'a str, printed: &mut Vec<Said>) -> Vec<lexer::Token<'a>> {
+    let lexed = lexer::lex(text.strip_prefix('\u{feff}').unwrap_or(text));
     printed.extend(lexed.errors);
-    let program = match parser::parse(&lexed.tokens)
-    {
-        Ok(program) => program,
-        Err(e) =>
-        {
-            printed.push(e);
-            return Err(first(printed, "syntax error"));
-        }
+
+    lexed.tokens
+}
+
+fn read<'a>(tokens: &'a [lexer::Token<'a>], printed: &mut Vec<Said>) -> Result<ast::Program<'a>, Said> {
+    parser::parse(tokens).map_err(|e| {
+        printed.push(e);
+
+        first(printed, "syntax error")
+    })
+}
+
+fn file_namespace(vm: &vm::Vm, known: Heard, name: &str) -> u64 {
+    let path = match hash::pattern(name.as_bytes()) {
+        _ if !vm.file_namespace => None,
+        Some(hash) => known
+            .find(vm.ir.path_way(), hash)
+            .filter(|path| names::stem(path).len() < path.len()),
+        None => Some(name),
     };
-    let mut unit = compiler::Unit::new(vm, &lexed.tokens);
+
+    path.map_or(0, |path| vm.field(names::stem(path)))
+}
+
+pub fn build(vm: &'static vm::Vm, job: &Job) -> Result<Compiled, Said> {
+    let mut printed = Vec::new();
+    let text = text(vm, job, &mut printed)?;
+    let tokens = tokens(&text, &mut printed);
+    let program = read(&tokens, &mut printed)?;
+    let mut unit = compiler::Unit::new(vm, &tokens);
+    unit.heard = job.own.map_or_default(Heard::of);
+    unit.file_ns = file_namespace(vm, unit.heard, job.name);
+    if job.options.client {
+        unit.ends = ".csc";
+    }
+
+    if job.options.devmap == Some(true) {
+        unit.places = Some(Vec::new());
+    }
+
     let ok = unit.program(&program);
-    if !ok || unit.crashed
-    {
+    if !ok || unit.crashed {
         printed.append(&mut unit.errors);
-        return Err(first(printed, "error when parsing the object"));
-    }
-    match object::write(&mut unit, name)
-    {
-        Ok(bytes) => Ok(bytes),
-        Err(e) =>
-        {
-            printed.append(&mut unit.errors);
-            printed.push(e);
-            Err(first(printed, "error when compiling the object"))
-        }
-    }
-}
 
-fn first(printed: Vec<Said>, otherwise: &str) -> Said
-{
-    printed.into_iter().next().unwrap_or_else(|| lexer::said(1, 1, otherwise))
-}
+        return Err(first(&mut printed, "error when parsing the object"));
+    }
 
-impl Backend for Jup
-{
-    fn build(
-        &self,
-        source: &str,
-        name: &str,
-        build: Build,
-        defines: &[crate::Define],
-        includes: Read,
-        lenient: bool,
-    ) -> Result<Compiled, Mistake>
-    {
-        let bytecode = build_defined(self.vm, source, name, build == Build::Dev, defines, includes, lenient).map_err(mistake)?;
-        Ok(Compiled {
+    match object::write(&mut unit, job.name) {
+        Ok(bytecode) => Ok(Compiled {
             bytecode,
             stack: Vec::new(),
-            devmap: Vec::new(),
-        })
+            devmap: unit.places.take().map_or_default(devmap),
+        }),
+        Err(e) => {
+            printed.append(&mut unit.errors);
+            printed.push(e);
+
+            Err(first(&mut printed, "error when compiling the object"))
+        }
+    }
+}
+
+fn devmap(places: Vec<(u32, Pos)>) -> Vec<u8> {
+    let short = |v: u32| v.min(u16::MAX as u32) as u16;
+    let mut out = (places.len() as u32).to_le_bytes().to_vec();
+    for (at, pos) in places {
+        out.extend(at.to_le_bytes());
+        out.extend(short(pos.line).to_le_bytes());
+        out.extend(short(pos.col).to_le_bytes());
     }
 
-    fn listing(&self, compiled: &Compiled) -> String
-    {
-        disassembler::listing(&compiled.bytecode)
+    out
+}
+
+fn first(printed: &mut Vec<Said>, otherwise: &str) -> Said {
+    match printed.is_empty() {
+        true => lexer::said(1, 1, otherwise),
+        false => printed.swap_remove(0),
+    }
+}
+
+impl Backend for Jup {
+    fn build(&self, job: &Job) -> Result<Compiled, Mistake> {
+        build(self.vm, job).map_err(mistake)
     }
 
-    fn files(&self, compiled: &Compiled) -> Vec<(&'static str, Vec<u8>)>
-    {
+    fn functions(&self, job: &Job) -> Result<Vec<String>, Mistake> {
+        let mut printed = Vec::new();
+        let text = text(self.vm, job, &mut printed).map_err(mistake)?;
+        let tokens = tokens(&text, &mut printed);
+        let program = read(&tokens, &mut printed).map_err(mistake)?;
+
+        Ok(program
+            .items
+            .into_iter()
+            .filter_map(|item| match item {
+                ast::Item::Function(f) => f.name.map(|(name, _)| name.to_string()),
+                _ => None,
+            })
+            .collect())
+    }
+
+    fn listing(&self, compiled: &Compiled, own: Option<&Own>) -> String {
+        disassembler::listing(&compiled.bytecode, own.map_or_default(Heard::of))
+    }
+
+    fn assembly(&self, compiled: &Compiled, own: Option<&Own>) -> Result<Assembly, String> {
+        disassembler::assembly(compiled, own.map_or_default(Heard::of))
+    }
+
+    fn files(&self, compiled: &Compiled) -> Vec<(&'static str, Vec<u8>)> {
         vec![(".gscc", compiled.bytecode.clone())]
     }
 
-    fn decompile(&self, compiled: &Compiled) -> Result<String, String>
-    {
-        decompile::decompile(&compiled.bytecode)
+    fn decompile(&self, compiled: &Compiled, own: Option<&Own>) -> Result<String, String> {
+        crate::stack::spread(|| decompile::decompile(&compiled.bytecode, own.map_or_default(Heard::of)))
+    }
+
+    fn id(&self, _: &Own, kind: Kind, name: &str) -> Option<u64> {
+        names::id(self.vm, kind, name)
+    }
+
+    fn name<'a>(&'a self, own: &'a Own, kind: Kind, id: u64) -> Option<&'a str> {
+        names::name(self.vm, Heard::of(own), kind, id)
+    }
+
+    fn shown(&self, own: &Own, kind: Kind, id: u64) -> Option<String> {
+        names::shown(self.vm, Heard::of(own), kind, id)
+    }
+
+    fn names(&self, own: &Own, kind: Kind) -> Vec<(String, u64)> {
+        names::names(self.vm, Heard::of(own), kind)
+    }
+
+    fn add(&self, own: &mut Own, kind: Kind, name: &str, id: Option<u64>) -> Result<u64, Refused> {
+        names::add(self.vm, own, kind, name, id)
+    }
+
+    fn remove(&self, own: &mut Own, kind: Kind, name: &str) -> Option<u64> {
+        names::remove(self.vm, own, kind, name)
+    }
+
+    fn learns(&self) -> bool {
+        true
     }
 }

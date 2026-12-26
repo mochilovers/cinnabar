@@ -1,85 +1,37 @@
 use crate::fault::{Done, Fault};
+use crate::iw::hash::{fnv, fnv_path, hash_bytes, mix64};
 use crate::iw::opcode::{self, Op};
+use crate::number::parse_hex;
 
 #[inline]
-fn hash_bytes(bytes: &[u8]) -> u64
-{
-    const K: u64 = 0x517cc1b727220a95;
-    let mut h: u64 = bytes.len() as u64;
-    let mut chunks = bytes.chunks_exact(8);
-    for c in &mut chunks
-    {
-        let w = u64::from_le_bytes([c[0], c[1], c[2], c[3], c[4], c[5], c[6], c[7]]);
-        h = (h.rotate_left(5) ^ w).wrapping_mul(K);
-    }
-    let rem = chunks.remainder();
-    if !rem.is_empty()
-    {
-        let mut tail = 0u64;
-        for (i, &b) in rem.iter().enumerate()
-        {
-            tail |= (b as u64) << (i * 8);
-        }
-        h = (h.rotate_left(5) ^ tail).wrapping_mul(K);
-    }
-    h ^= h >> 33;
-    h
+fn read_u16(bytes: &[u8], idx: usize) -> u16 {
+    u16::from_le_bytes(bytes.as_chunks().0[idx])
 }
 
 #[inline]
-fn mix64(mut x: u64) -> u64
-{
-    x ^= x >> 33;
-    x = x.wrapping_mul(0xff51afd7ed558ccd);
-    x ^= x >> 33;
-    x
+fn read_u32(bytes: &[u8], idx: usize) -> u32 {
+    u32::from_le_bytes(bytes.as_chunks().0[idx])
 }
 
 #[inline]
-fn read_u16(bytes: &[u8], idx: usize) -> u16
-{
-    let o = idx * 2;
-    u16::from_le_bytes([bytes[o], bytes[o + 1]])
+fn read_u64_at(bytes: &[u8], off: usize) -> u64 {
+    u64::from_le_bytes(*bytes[off..].first_chunk().unwrap())
 }
 
 #[inline]
-fn read_u32(bytes: &[u8], idx: usize) -> u32
-{
-    let o = idx * 4;
-    u32::from_le_bytes([bytes[o], bytes[o + 1], bytes[o + 2], bytes[o + 3]])
+fn read_u32_at(bytes: &[u8], off: usize) -> u32 {
+    u32::from_le_bytes(*bytes[off..].first_chunk().unwrap())
 }
 
 #[inline]
-fn read_u64_at(bytes: &[u8], off: usize) -> u64
-{
-    u64::from_le_bytes([
-        bytes[off],
-        bytes[off + 1],
-        bytes[off + 2],
-        bytes[off + 3],
-        bytes[off + 4],
-        bytes[off + 5],
-        bytes[off + 6],
-        bytes[off + 7],
-    ])
-}
-
-#[inline]
-fn read_u32_at(bytes: &[u8], off: usize) -> u32
-{
-    u32::from_le_bytes([bytes[off], bytes[off + 1], bytes[off + 2], bytes[off + 3]])
-}
-
-#[inline]
-fn span_str(strings: &'static str, span: u32) -> &'static str
-{
+fn span_str(strings: &'static str, span: u32) -> &'static str {
     let off = (span >> 8) as usize;
     let len = (span & 0xFF) as usize;
+
     &strings[off..off + len]
 }
 
-struct DenseMap
-{
+struct DenseMap {
     strings: &'static str,
     base: u32,
     rev: &'static [u8],
@@ -88,67 +40,58 @@ struct DenseMap
     wide: bool,
 }
 
-impl DenseMap
-{
+impl DenseMap {
     #[inline]
-    fn get_id(&self, name: &str) -> Option<u32>
-    {
+    fn get_id(&self, name: &str) -> Option<u32> {
         let mut s = (hash_bytes(name.as_bytes()) as usize) & self.mask;
-        if self.wide
-        {
-            loop
-            {
-                let idx = read_u32(self.fwd, s);
-                if idx == u32::MAX
-                {
-                    return None;
-                }
-                let span = read_u32(self.rev, idx as usize);
-                if span_str(self.strings, span) == name
-                {
-                    return Some(self.base + idx);
-                }
-                s = (s + 1) & self.mask;
+
+        loop {
+            let idx = match self.wide {
+                true => read_u32(self.fwd, s),
+                false => match read_u16(self.fwd, s) {
+                    u16::MAX => u32::MAX,
+                    idx => idx.into(),
+                },
+            };
+
+            if idx == u32::MAX {
+                return None;
             }
-        }
-        else
-        {
-            loop
-            {
-                let idx = read_u16(self.fwd, s);
-                if idx == u16::MAX
-                {
-                    return None;
-                }
-                let span = read_u32(self.rev, idx as usize);
-                if span_str(self.strings, span) == name
-                {
-                    return Some(self.base + idx as u32);
-                }
-                s = (s + 1) & self.mask;
+
+            let span = read_u32(self.rev, idx as usize);
+            if span_str(self.strings, span) == name {
+                return Some(self.base + idx);
             }
+
+            s = (s + 1) & self.mask;
         }
     }
 
     #[inline]
-    fn get_name(&self, id: u32) -> Option<&'static str>
-    {
+    fn get_name(&self, id: u32) -> Option<&'static str> {
         let idx = id.checked_sub(self.base)? as usize;
-        if idx * 4 >= self.rev.len()
-        {
+        if idx >= self.rev.len() / 4 {
             return None;
         }
+
         let span = read_u32(self.rev, idx);
-        if span == u32::MAX
-        {
+        if span == u32::MAX {
             return None;
         }
+
         Some(span_str(self.strings, span))
+    }
+
+    fn each(&self) -> Vec<(&'static str, u64)> {
+        (0..self.rev.len() / 4)
+            .map(|idx| (idx, read_u32(self.rev, idx)))
+            .filter(|(_, span)| *span != u32::MAX)
+            .map(|(idx, span)| (span_str(self.strings, span), self.base as u64 + idx as u64))
+            .collect()
     }
 }
 
-struct SparseMap
-{
+struct SparseMap {
     strings: &'static str,
     fwd: &'static [u8],
     fwd_mask: usize,
@@ -156,137 +99,188 @@ struct SparseMap
     rev_mask: usize,
 }
 
-impl SparseMap
-{
+impl SparseMap {
     #[inline]
-    fn get_id(&self, name: &str) -> Option<u32>
-    {
+    fn get_id(&self, name: &str) -> Option<u32> {
         let mut s = (hash_bytes(name.as_bytes()) as usize) & self.fwd_mask;
-        loop
-        {
+
+        loop {
             let off = s * 8;
             let span = read_u32_at(self.fwd, off);
-            if span == u32::MAX
-            {
+            if span == u32::MAX {
                 return None;
             }
-            if span_str(self.strings, span) == name
-            {
+
+            if span_str(self.strings, span) == name {
                 return Some(read_u32_at(self.fwd, off + 4));
             }
+
             s = (s + 1) & self.fwd_mask;
         }
     }
 
     #[inline]
-    fn get_name(&self, id: u32) -> Option<&'static str>
-    {
+    fn get_name(&self, id: u32) -> Option<&'static str> {
         let mut s = (mix64(id as u64) as usize) & self.rev_mask;
-        loop
-        {
+
+        loop {
             let off = s * 8;
             let span = read_u32_at(self.rev, off + 4);
-            if span == u32::MAX
-            {
+            if span == u32::MAX {
                 return None;
             }
-            if read_u32_at(self.rev, off) == id
-            {
+
+            if read_u32_at(self.rev, off) == id {
                 return Some(span_str(self.strings, span));
             }
+
             s = (s + 1) & self.rev_mask;
         }
     }
+
+    fn each(&self) -> Vec<(&'static str, u64)> {
+        let (names, ids) = (self.fwd.as_chunks::<8>().0, self.rev.as_chunks::<8>().0);
+        let by_name = names.iter().map(|slot| (read_u32_at(slot, 0), read_u32_at(slot, 4)));
+        let by_id = ids.iter().map(|slot| (read_u32_at(slot, 4), read_u32_at(slot, 0)));
+
+        by_name
+            .chain(by_id)
+            .filter(|(span, _)| *span != u32::MAX)
+            .map(|(span, id)| (span_str(self.strings, span), id as u64))
+            .collect()
+    }
 }
 
-enum NameMap
-{
+pub const LAST_120: u32 = 0xE2C0;
+
+struct OlderMap {
+    last: u32,
+    own: &'static NameMap,
+    newer: &'static NameMap,
+}
+
+impl OlderMap {
+    fn get_id(&self, name: &str) -> Option<u32> {
+        let newer = || self.newer.get_id(name).filter(|id| *id <= self.last);
+
+        self.own.get_id(name).or_else(newer)
+    }
+
+    fn get_name(&self, id: u32) -> Option<&'static str> {
+        match id <= self.last {
+            true => self.own.get_name(id).or_else(|| self.newer.get_name(id)),
+            false => None,
+        }
+    }
+
+    fn each(&self) -> Vec<(&'static str, u64)> {
+        let mut all = self.newer.each();
+        all.retain(|(_, id)| *id <= self.last.into());
+        all.extend(self.own.each());
+
+        all
+    }
+}
+
+enum NameMap {
     Empty,
     Dense(DenseMap),
     Sparse(SparseMap),
+    Older(OlderMap),
 }
 
-impl NameMap
-{
+impl NameMap {
     #[inline]
-    fn get_id(&self, name: &str) -> Option<u32>
-    {
-        match self
-        {
+    fn get_id(&self, name: &str) -> Option<u32> {
+        match self {
             NameMap::Empty => None,
             NameMap::Dense(m) => m.get_id(name),
             NameMap::Sparse(m) => m.get_id(name),
+            NameMap::Older(m) => m.get_id(name),
         }
     }
 
     #[inline]
-    fn get_name(&self, id: u32) -> Option<&'static str>
-    {
-        match self
-        {
+    fn get_name(&self, id: u32) -> Option<&'static str> {
+        match self {
             NameMap::Empty => None,
             NameMap::Dense(m) => m.get_name(id),
             NameMap::Sparse(m) => m.get_name(id),
+            NameMap::Older(m) => m.get_name(id),
+        }
+    }
+
+    fn each(&self) -> Vec<(&'static str, u64)> {
+        match self {
+            NameMap::Empty => Vec::new(),
+            NameMap::Dense(m) => m.each(),
+            NameMap::Sparse(m) => m.each(),
+            NameMap::Older(m) => m.each(),
         }
     }
 }
 
-struct HashMap64
-{
+struct HashMap64 {
     strings: &'static str,
     slots: &'static [u8],
     mask: usize,
 }
 
-impl HashMap64
-{
-    const EMPTY: HashMap64 = HashMap64
-    {
+impl HashMap64 {
+    const EMPTY: HashMap64 = HashMap64 {
         strings: "",
         slots: &[],
         mask: 0,
     };
 
     #[inline]
-    fn get(&self, hash: u64) -> Option<&'static str>
-    {
-        if self.slots.is_empty()
-        {
+    fn get(&self, hash: u64) -> Option<&'static str> {
+        if self.slots.is_empty() {
             return None;
         }
+
         let mut s = (mix64(hash) as usize) & self.mask;
-        loop
-        {
+
+        loop {
             let off = s * 12;
             let span = read_u32_at(self.slots, off + 8);
-            if span == u32::MAX
-            {
+            if span == u32::MAX {
                 return None;
             }
-            if read_u64_at(self.slots, off) == hash
-            {
+
+            if read_u64_at(self.slots, off) == hash {
                 return Some(span_str(self.strings, span));
             }
+
             s = (s + 1) & self.mask;
         }
     }
+
+    fn each(&self) -> Vec<(&'static str, u64)> {
+        self.slots
+            .as_chunks::<12>()
+            .0
+            .iter()
+            .map(|slot| (read_u32_at(slot, 8), read_u64_at(slot, 0)))
+            .filter(|(span, _)| *span != u32::MAX)
+            .map(|(span, hash)| (span_str(self.strings, span), hash))
+            .collect()
+    }
 }
 
-const fn build_ids(pairs: &[(Op, u8)]) -> [Option<u8>; opcode::COUNT]
-{
+const fn build_ids(pairs: &[(Op, u8)]) -> [Option<u8>; opcode::COUNT] {
     let mut ids = [None; opcode::COUNT];
     let mut i = 0;
-    while i < pairs.len()
-    {
+    while i < pairs.len() {
         let (op, b) = pairs[i];
         ids[op as usize] = Some(b);
         i += 1;
     }
+
     ids
 }
 
-pub struct Tables
-{
+pub struct Tables {
     code: [Option<Op>; 256],
     ids: [Option<u8>; opcode::COUNT],
     funcs: NameMap,
@@ -296,244 +290,172 @@ pub struct Tables
     meth_hashes: HashMap64,
 }
 
-impl Tables
-{
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Sort {
+    Func,
+    Meth,
+    Token,
+}
+
+impl Tables {
     #[inline]
-    pub fn opcode_id(&self, op: Op) -> Done<u8>
-    {
+    pub fn opcode_id(&self, op: Op) -> Done<u8> {
         self.ids[op as usize].ok_or_else(|| Fault::bare(format!("couldn't resolve opcode id for '{}'", op.name())))
     }
 
     #[inline]
-    pub fn opcode(&self, byte: u8) -> Option<Op>
-    {
+    pub fn opcode(&self, byte: u8) -> Option<Op> {
         self.code[byte as usize]
     }
 
     #[inline]
-    pub fn has_func(&self, name: &str) -> bool
-    {
-        self.funcs.get_id(name).is_some()
-    }
+    pub fn id(&self, sort: Sort, name: &str) -> Option<u64> {
+        let (ids, hashes) = self.sorted(sort);
 
-    #[inline]
-    pub fn has_meth(&self, name: &str) -> bool
-    {
-        self.meths.get_id(name).is_some()
-    }
-
-    #[inline]
-    pub fn has_func_hash(&self, hash: u64) -> bool
-    {
-        self.func_hashes.get(hash).is_some()
-    }
-
-    #[inline]
-    pub fn has_meth_hash(&self, hash: u64) -> bool
-    {
-        self.meth_hashes.get(hash).is_some()
-    }
-
-    #[inline]
-    pub fn func(&self, name: &str) -> Option<u16>
-    {
-        self.funcs.get_id(name).map(|v| v as u16)
-    }
-
-    #[inline]
-    pub fn meth(&self, name: &str) -> Option<u16>
-    {
-        self.meths.get_id(name).map(|v| v as u16)
-    }
-
-    #[inline]
-    pub fn token(&self, name: &str) -> Option<u32>
-    {
-        self.tokens.get_id(name)
-    }
-
-    #[inline]
-    pub fn func_name(&self, id: u16) -> String
-    {
-        match self.funcs.get_name(id as u32)
-        {
-            Some(name) => name.to_string(),
-            None => format!("_func_{id:04X}"),
+        match hashes.slots.is_empty() {
+            true => ids.get_id(name).map(u64::from),
+            false => Some(fnv(name)).filter(|hash| hashes.get(*hash).is_some()),
         }
     }
 
     #[inline]
-    pub fn meth_name(&self, id: u16) -> String
-    {
-        match self.meths.get_name(id as u32)
-        {
-            Some(name) => name.to_string(),
-            None => format!("_meth_{id:04X}"),
+    pub fn name(&self, sort: Sort, id: u64) -> Option<&'static str> {
+        let (ids, hashes) = self.sorted(sort);
+
+        match hashes.slots.is_empty() {
+            true => u32::try_from(id).ok().and_then(|id| ids.get_name(id)),
+            false => hashes.get(id),
+        }
+    }
+
+    pub fn each(&self, sort: Sort) -> Vec<(&'static str, u64)> {
+        let (ids, hashes) = self.sorted(sort);
+
+        match hashes.slots.is_empty() {
+            true => ids.each(),
+            false => hashes.each(),
         }
     }
 
     #[inline]
-    pub fn token_name(&self, id: u32) -> String
-    {
-        match self.tokens.get_name(id)
-        {
-            Some(name) => name.to_string(),
-            None => format!("_id_{id:04X}"),
-        }
-    }
-
-    #[inline]
-    pub fn func_hash_name(&self, hash: u64) -> String
-    {
-        match self.func_hashes.get(hash)
-        {
-            Some(name) => name.to_string(),
-            None => format!("_func_{hash:16X}"),
-        }
-    }
-
-    #[inline]
-    pub fn meth_hash_name(&self, hash: u64) -> String
-    {
-        match self.meth_hashes.get(hash)
-        {
-            Some(name) => name.to_string(),
-            None => format!("_meth_{hash:16X}"),
+    fn sorted(&self, sort: Sort) -> (&NameMap, &HashMap64) {
+        match sort {
+            Sort::Func => (&self.funcs, &self.func_hashes),
+            Sort::Meth => (&self.meths, &self.meth_hashes),
+            Sort::Token => (&self.tokens, &HashMap64::EMPTY),
         }
     }
 }
 
 include!(concat!(env!("OUT_DIR"), "/iw_tables_gen.rs"));
 
-pub fn parse_hex(text: &str, bits: u32) -> Option<u64>
-{
-    let text = text.trim_start();
-    let (negative, text) = match text.as_bytes().first()
-    {
-        Some(b'-') => (true, &text[1..]),
-        Some(b'+') => (false, &text[1..]),
-        _ => (false, text),
-    };
-    let text = match text.get(..2)
-    {
-        Some("0x" | "0X") if text[2..].starts_with(|c: char| c.is_ascii_hexdigit()) => &text[2..],
-        _ => text,
-    };
-    let digits: &str = &text[..text.find(|c: char| !c.is_ascii_hexdigit()).unwrap_or(text.len())];
-    if digits.is_empty()
-    {
-        return None;
-    }
-    let value = u64::from_str_radix(digits, 16).ok()?;
-    if bits < 64 && value >> bits != 0
-    {
-        return None;
-    }
-    let mask = match bits
-    {
-        64 => u64::MAX,
-        _ => (1u64 << bits) - 1,
-    };
-    Some(match negative
-    {
-        true => value.wrapping_neg() & mask,
-        false => value,
-    })
+pub fn hash_id(name: &str) -> Done<u64> {
+    id_or(name, fnv)
 }
 
-pub fn hash_id(name: &str) -> Done<u64>
-{
-    if let Some(hex) = name.strip_prefix("_id_")
-    {
-        return parse_hex(hex, 64).ok_or_else(|| Fault::bare(format!("couldn't read id '{name}'")));
-    }
-    Ok(fnv(name))
+pub fn path_id(name: &str) -> Done<u64> {
+    id_or(name, fnv_path)
 }
 
-fn fnv(name: &str) -> u64
-{
-    let mut hash: u64 = 0x79D6530B0BB9B5D1;
-    for mut byte in name.bytes()
-    {
-        if byte == 0
-        {
-            break;
-        }
-        if byte.wrapping_sub(65) <= 25
-        {
-            byte += 32;
-        }
-        hash = 0x10000000233u64.wrapping_mul(byte as u64 ^ hash);
+fn id_or(name: &str, hash: fn(&str) -> u64) -> Done<u64> {
+    match name.strip_prefix("_id_") {
+        Some(hex) => read_id(name, hex, 64),
+        None => Ok(hash(name)),
     }
-    hash
 }
 
-pub fn builtin_hash(name: &str, prefix: &str) -> Done<u64>
-{
-    if let Some(hex) = name.strip_prefix(prefix)
-    {
-        return parse_hex(hex, 64).ok_or_else(|| Fault::bare(format!("couldn't read id '{name}'")));
-    }
-    Ok(fnv(name))
-}
-
-pub fn path_id(name: &str) -> Done<u64>
-{
-    if let Some(hex) = name.strip_prefix("_id_")
-    {
-        return parse_hex(hex, 64).ok_or_else(|| Fault::bare(format!("couldn't read id '{name}'")));
-    }
-    let mut hash: u64 = 0x47F5817A5EF961BA;
-    for mut byte in name.bytes()
-    {
-        if byte == 0
-        {
-            break;
-        }
-        if byte == b'\\'
-        {
-            byte = b'/';
-        }
-        else if byte.wrapping_sub(65) <= 25
-        {
-            byte += 32;
-        }
-        hash = 0x100000001B3u64.wrapping_mul(byte as u64 ^ hash);
-    }
-    Ok(hash & 0x7FFFFFFFFFFFFFFF)
+pub fn read_id(name: &str, hex: &str, bits: u32) -> Done<u64> {
+    parse_hex(hex, bits).ok_or_else(|| Fault::bare(format!("couldn't read id '{name}'")))
 }
 
 #[cfg(test)]
-mod tests
-{
+mod tests {
     use super::*;
     use crate::iw::opcode::ALL;
 
     #[test]
-    fn tables_load()
-    {
+    fn tables_load() {
         let t = iw8();
         assert_eq!(t.opcode_id(Op::End).unwrap(), t.opcode_id(Op::End).unwrap());
-        assert!(t.func("getfirstarraykey").is_some());
-        assert!(t.meth("setorigin").is_some() || t.meth("delete").is_some());
-        assert!(t.token("main").is_some());
-        assert_eq!(t.func_name(t.func("abs").unwrap()), "abs");
-        assert!(s4().func("getnextarraykey").is_some());
-        assert!(s4().token("main").is_some());
-        assert!(iw9().has_func_hash(fnv("getfirstarraykey")));
+        assert!(t.id(Sort::Func, "getfirstarraykey").is_some());
+        assert!(t.id(Sort::Meth, "setorigin").is_some() || t.id(Sort::Meth, "delete").is_some());
+        assert!(t.id(Sort::Token, "main").is_some());
+        assert_eq!(t.name(Sort::Func, t.id(Sort::Func, "abs").unwrap()), Some("abs"));
+        assert!(s4().id(Sort::Func, "getnextarraykey").is_some());
+        assert!(s4().id(Sort::Token, "main").is_some());
+        assert_eq!(iw9().id(Sort::Func, "getfirstarraykey"), Some(fnv("getfirstarraykey")));
         assert!(iw9().opcode_id(Op::GetInteger).is_err());
         assert_eq!(ALL.iter().filter(|op| iw8().opcode_id(**op).is_ok()).count(), 190);
     }
 
     #[test]
-    fn hashes()
-    {
+    fn mw2019_has_the_ids_its_own_scripts_call() {
+        let t = iw8();
+        for (sort, name, id) in [
+            (Sort::Func, "physics_setbodylinvel", 0x339),
+            (Sort::Func, "makeweapon", 0x342),
+            (Sort::Func, "isweapon", 0x363),
+            (Sort::Func, "dospawnaitype", 0x3A0),
+            (Sort::Meth, "sethidenameplate", 0x870C),
+            (Sort::Meth, "setcorpsemodel", 0x8736),
+            (Sort::Meth, "getplayergpadenabled", 0x8737),
+            (Sort::Meth, "getwartrackpassengerenabled", 0x8738),
+            (Sort::Meth, "playcinematicforplayer", 0x873D),
+            (Sort::Meth, "getclientomnvar", 0x8745),
+            (Sort::Meth, "sendclientmatchdataforclient", 0x8787),
+            (Sort::Meth, "setautoboxcalculationusingdobj", 0x8788),
+            (Sort::Meth, "setshowinrealism", 0x8789),
+            (Sort::Token, "scripts/cp_mp/utility/player_utility", 0x8C7),
+            (Sort::Token, "scripts/common/create_script_utility", 0xE309),
+            (Sort::Token, "scripts/mp/killstreaks/nuke", 0xE36F),
+        ] {
+            assert_eq!(t.id(sort, name), Some(id), "{name}");
+            assert_eq!(t.name(sort, id), Some(name));
+        }
+
+        assert_eq!(t.name(Sort::Token, 0xE373), None);
+        assert_eq!(t.name(Sort::Token, 0x937), None);
+    }
+
+    #[test]
+    fn mw2019_1_20_4_has_ids_and_a_limit_of_its_own() {
+        let (t, now) = (iw8_120(), iw8());
+        for (sort, name, id) in [
+            (Sort::Func, "abs", 0x1),
+            (Sort::Func, "getcompleteweaponname", 0x342),
+            (Sort::Func, "getweaponindex", 0x418),
+            (Sort::Meth, "getclientomnvar", 0x8743),
+            (Sort::Meth, "setautoboxcalculationusingdobj", 0x8786),
+            (Sort::Token, "weapon", 0x49F),
+            (Sort::Token, "scripts/mp/killstreaks/nuke", 0x937),
+        ] {
+            assert_eq!(t.id(sort, name), Some(id), "{name}");
+            assert_eq!(t.name(sort, id), Some(name));
+        }
+
+        for (sort, name) in [
+            (Sort::Func, "radiusdamagestepped"),
+            (Sort::Meth, "setshowinrealism"),
+            (Sort::Token, "disablespawncamera"),
+        ] {
+            let id = now.id(sort, name).unwrap();
+            assert_eq!((t.id(sort, name), t.name(sort, id)), (None, None), "{name}");
+        }
+
+        let tokens: std::collections::HashSet<u64> = t.each(Sort::Token).into_iter().map(|(_, id)| id).collect();
+        assert_eq!((tokens.len(), tokens.iter().max()), (58048, Some(&LAST_120.into())));
+        assert!(t.each(Sort::Token).iter().all(|(name, id)| t.id(Sort::Token, name) == Some(*id)));
+
+        for byte in 0..=u8::MAX {
+            assert_eq!(t.opcode(byte), now.opcode(byte));
+        }
+    }
+
+    #[test]
+    fn hashes() {
         assert_eq!(hash_id("_id_ABC").unwrap(), 0xABC);
         assert_eq!(hash_id("Main").unwrap(), hash_id("main").unwrap());
         assert_eq!(path_id("a\\B.gsc").unwrap(), path_id("a/b.gsc").unwrap());
         assert!(hash_id("_id_zz").is_err());
-        assert_eq!(parse_hex(" 0x1F", 32), Some(0x1F));
-        assert_eq!(parse_hex("12zz", 32), Some(0x12));
-        assert_eq!(parse_hex("1FFFFFFFF", 32), None);
     }
 }

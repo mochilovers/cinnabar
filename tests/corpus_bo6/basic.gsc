@@ -7,7 +7,7 @@ init() {
     self thread watch(y, "hi");
     iprintln(&"MENU_TEST");
     h = #"some_hash";
-    s = s"script_hash";
+    s = s"hash_0";
     foreach (k, v in level.things) {
         v notify("go", k);
     }
