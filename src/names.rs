@@ -2,7 +2,9 @@ use std::fmt;
 use std::sync::{Arc, OnceLock};
 
 use crate::jup::hash;
-use crate::{FxMap, FxSet, Game, iw};
+use crate::{FxMap, FxSet, Game, iw, zone};
+
+const CDB: &[u8] = b"PNDB";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Kind {
@@ -172,6 +174,20 @@ impl Known {
         Known::default()
     }
 
+    pub fn read(bytes: &[u8]) -> Result<Known, String> {
+        let mut known = Known::default();
+        if bytes.starts_with(CDB) {
+            known.learn(cdb(bytes)?.iter().filter_map(|name| std::str::from_utf8(name).ok()));
+
+            return Ok(known);
+        }
+
+        let text = std::str::from_utf8(bytes).map_err(|_| "neither a .cdb nor a text file with a name a line")?;
+        known.learn(text.trim_start_matches('\u{FEFF}').lines());
+
+        Ok(known)
+    }
+
     pub fn len(&self) -> usize {
         self.ends.len()
     }
@@ -258,6 +274,37 @@ impl Known {
         }
 
         *self = kept;
+    }
+}
+
+// deps::dzporter::cdb::CDBRead
+fn cdb(bytes: &[u8]) -> Result<Vec<Vec<u8>>, String> {
+    let field = |i: usize| {
+        let field = bytes.get(4 * i..4 * i + 4).ok_or("cut short in its header")?;
+
+        Ok::<usize, String>(u32::from_le_bytes(field.try_into().unwrap()) as usize)
+    };
+
+    let [count, packed, size] = [field(1)?, field(2)?, field(3)?];
+    if count == 0 {
+        return Ok(Vec::new());
+    }
+
+    let block = bytes[16..].get(..packed).ok_or("cut short in its names")?;
+    if size / 255 > packed {
+        return Err("its header gives more bytes than its block can hold".into());
+    }
+
+    let text = zone::lz4::block(block, size)?;
+    let names: Vec<Vec<u8>> = text
+        .split_inclusive(|b| *b == 0)
+        .take(count)
+        .map(|name| name[..name.len() - 1].to_vec())
+        .collect();
+
+    match names.len() == count {
+        true => Ok(names),
+        false => Err(format!("it has {} names where its header says {count}", names.len())),
     }
 }
 
@@ -444,6 +491,43 @@ impl Own {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn packed(names: &[&str], count: u32) -> Vec<u8> {
+        let mut text: Vec<u8> = names.iter().flat_map(|name| [name.as_bytes(), b"\0"].concat()).collect();
+        text.resize(text.len() + 8 * names.len(), 0);
+
+        let block = lz4_flex::block::compress(&text);
+        let mut file = CDB.to_vec();
+        for field in [count, block.len() as u32, text.len() as u32] {
+            file.extend(field.to_le_bytes());
+        }
+
+        file.extend(block);
+        file.push(0);
+
+        file
+    }
+
+    #[test]
+    fn a_list_is_read_from_a_cdb_and_from_text() {
+        let file = packed(&["health", "scripts/mp/demo"], 2);
+        for list in [
+            &file[..],
+            b"health\r\nscripts/mp/demo\r\n",
+            b"\xEF\xBB\xBFhealth\n\nscripts/mp/demo",
+        ] {
+            let known = Known::read(list).unwrap();
+            assert_eq!(known.iter().collect::<Vec<_>>(), ["health", "scripts/mp/demo"]);
+        }
+
+        assert!(Known::read(&packed(&[], 0)).unwrap().is_empty());
+        assert!(Known::read(b"\xFF\xFE").is_err() && Known::read(&packed(&["health"], 200)).is_err());
+        assert!((4..file.len() - 1).all(|cut| Known::read(&file[..cut]).is_err()));
+
+        let mut huge = file.clone();
+        huge[12..16].fill(0xFF);
+        assert!(Known::read(&huge).is_err());
+    }
 
     #[test]
     fn a_name_is_hashed_as_mwiii_hashes_its_kind() {

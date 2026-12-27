@@ -1,7 +1,7 @@
 use crate::bytes::{size_at, u64_at};
 use crate::jup::object::{at, moved};
 use crate::jup::vm;
-use crate::names::Heard;
+use crate::names::Known;
 
 pub use crate::gscbin::{compiled, listing_iw, mended, mended_compiled, read as gscbin};
 pub use crate::names::{HASHES, hash, hash_in};
@@ -174,15 +174,17 @@ pub fn scan(bytes: &[u8]) -> Vec<Found> {
 }
 
 pub fn listing(bytes: &[u8]) -> Result<String, String> {
+    listing_known(bytes, &Known::default())
+}
+
+pub fn listing_known(bytes: &[u8], known: &Known) -> Result<String, String> {
     if lua(bytes) {
         return crate::luac::listing(bytes);
     }
 
     match object(bytes) {
-        Some((Kind::Jup, ..)) => {
-            crate::jup::disassembler::decode(bytes).map(|_| crate::jup::disassembler::listing(bytes, Heard::default()))
-        }
-        Some((kind, ..)) if kind.read() => crate::objects::listing(bytes),
+        Some((Kind::Jup, ..)) => crate::jup::disassembler::decode(bytes).map(|_| crate::jup::disassembler::listing(bytes, known.into())),
+        Some((kind, ..)) if kind.read() => crate::objects::listing_known(bytes, None, known),
         Some((kind, ..)) => Err(format!("can't list a {}, there is no opcode map for its vm", kind.word())),
         None => Err("not a supported compiled script".into()),
     }

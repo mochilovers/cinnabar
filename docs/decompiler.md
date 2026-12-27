@@ -184,7 +184,8 @@ writes a stand-in for each, and a compile reads it back as that hash:
 | mwiii, black ops | `#"x"`, `@"x"`, `%"x"`, `t"x"` | `#"hash_<hash>"` and the like |
 | mwiii, black ops 6 and 7 | [the text of a `case`](mwiii.md#switches) that is not in the file | `#text"hash_<hash>"` |
 
-A [context](api.md#names) that `learn`ed names, or was given them by `add`, writes those instead.
+A [context](api.md#names) that `learn`ed names, or was given them by `add`, writes those instead. So does `--names` on the
+[command line](api.md#command-line).
 
 The names change nothing in the bytes. The games' own scripts, 15,695 of iw9, mwiii and black ops 6 and 7, gave the same
 bytes decompiled with 239,000 names as with none (2026-12-26), but for a switch on texts: with all of them known it

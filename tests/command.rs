@@ -299,6 +299,33 @@ fn the_last_of_a_repeated_flag_counts_and_a_bad_line_is_refused_with_2() {
 }
 
 #[test]
+fn a_list_of_names_is_shown_in_a_decompile_a_listing_and_a_folder() {
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("command_names");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("in")).unwrap();
+    let compiled = cinnabar::compile(SOURCE, "", Game::Bo7, &|_| None).unwrap();
+    let [file, first, second, out] = ["in/x.gscc", "first.txt", "second.txt", "out"].map(|name| dir.join(name));
+    std::fs::write(&file, &compiled.bytecode).unwrap();
+    std::fs::write(&first, "rounds\n").unwrap();
+    std::fs::write(&second, "watch\n").unwrap();
+
+    let folder = dir.join("in");
+    let [folder, file, first, second, out] = [&folder, &file, &first, &second, &out].map(|path| path.to_str().unwrap());
+    let names = ["--names", first, "--names", second];
+    let shown = |flags: &[&str]| String::from_utf8(run(&[&["decompile", file], flags].concat()).stdout).unwrap();
+
+    assert!(!shown(&[]).contains("rounds"));
+    assert!(shown(&names).contains("level.rounds = 3;") && shown(&names).contains("watch()"));
+    assert!(shown(&[&names[..], &["--asm"]].concat()).contains("sub:watch "));
+
+    assert!(run(&[&["decompile", folder, "-o", out], &names[..]].concat()).status.success());
+    assert_eq!(std::fs::read_to_string(dir.join("out/x.gsc")).unwrap(), shown(&names));
+
+    let refused = run(&["decompile", file, "--names", dir.join("none.cdb").to_str().unwrap()]);
+    assert_eq!((refused.status.code(), refused.stdout.is_empty()), (Some(2), true));
+}
+
+#[test]
 fn acts_gscc_line_writes_acts_file() {
     let corpus = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests").join("corpus_bo6");
     let dir = std::env::temp_dir().join(format!("cinnabar-gscc-{}", std::process::id()));

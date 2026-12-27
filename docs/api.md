@@ -127,6 +127,8 @@ impl Context {
 
 pub enum Kind { Function, Method, Token, Path, Opcode, Hash, Dvar, Asset, Tag, Script, Omnvar, Text }   // Kind::ALL, Kind::from_name, Kind::name
 
+pub fn Known::read(bytes: &[u8]) -> Result<Known, String>;
+pub fn carve::listing_known(bytes: &[u8], known: &Known) -> Result<String, String>;
 pub fn objects::listing_known(bytes: &[u8], debug: Option<&[u8]>, known: &Known) -> Result<String, String>;
 pub fn objects::decompile_known(bytes: &[u8], debug: Option<&[u8]>, known: &Known) -> Result<String, String>;
 ```
@@ -212,6 +214,10 @@ A learned stand-in, `script_<hash>.gsc` or `var_<hash>`, is counted but names no
 the real name behind that hash is found whichever of the two was learned first. As a `Text` only `hash_<hash>` is one,
 `var_12` is a text like any other.
 
+`Known::read` makes one from the bytes of a list: acts' `.cdb`, or text with a name a line. Of a `.cdb` only the names
+are used, each hashed as the game hashes its kind. The hash the file gives with it is not read, so a wrong pair in a list
+names nothing.
+
 A `Known` is that list, once in memory: `known` gives it out and `share` puts it into another context in place of the
 one there, with nothing copied, or into `objects::decompile_known` for black ops 3, 4 and cold war. What was added stays
 with its context.
@@ -267,9 +273,9 @@ call.
 ```text
 cinnabar compile <file.gsc> -g <game> [-o out] [--name asset/name.gsc] [--root dir] [--prod] [--raw] [--asm] [-DNAME[=text]]
 cinnabar check <file.gsc> -g <game> [--name asset/name.gsc] [--root dir] [-DNAME[=text]]
-cinnabar decompile <file> [-g <game>] [-o out] [--asm]
-cinnabar decompile <folder> -o <folder> [-g <game>] [--asm]
-cinnabar zone <file.ff> [-g <game>] [-o folder]
+cinnabar decompile <file> [-g <game>] [-o out] [--asm] [--names <list>]
+cinnabar decompile <folder> -o <folder> [-g <game>] [--asm] [--names <list>]
+cinnabar zone <file.ff> [-g <game>] [-o folder] [--names <list>]
 cinnabar gscc <file.gsc> -g <game> [-p <platform>] [-o out] [--name asset/name.gsc] [-DNAME[=text]]
 ```
 
@@ -283,6 +289,7 @@ cinnabar gscc <file.gsc> -g <game> [-p <platform>] [-o out] [--name asset/name.g
 | `--prod` | drop developer blocks |
 | `--raw` | write `.cgsc` and `.cgsc.stack` as zonetool takes them, not `.gscbin` (iw games) |
 | `--asm` | print the listing instead of writing files. With `decompile`, shows the listing instead of source |
+| `--names` | names to show for hashes, for `decompile` and `zone`: a `.cdb`, as [hashes101](https://github.com/hey101/hashes101) is for black ops 7, or a text file with a name a line. One a flag, and the first list with a name for a hash is the one shown |
 | `-D` | a define, as gsc-tool's and acts' `-DNAME` or `-DNAME=text`, one a flag |
 | `-p` | acts' platform. `bo6` or `bo6_v1` picks the black ops 6 opcode map, `bo7` or `mw4` picks the map of vm 1a, black ops 7's or [modern warfare 4's](mwiii.md#modern-warfare-4), `pc` does nothing and anything else is refused |
 

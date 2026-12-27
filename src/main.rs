@@ -2,8 +2,9 @@ use std::fmt::Display;
 use std::io::{IsTerminal, Write as _};
 use std::path::{Component, Path, PathBuf};
 use std::process::ExitCode;
+use std::sync::Arc;
 
-use cinnabar::{Build, Context, Game, Include, Options};
+use cinnabar::{Build, Context, Game, Include, Known, Options};
 use clap::builder::{OsStringValueParser, TypedValueParser};
 use clap::error::ErrorKind;
 use clap::{Args as _, Command, FromArgMatches as _};
@@ -21,9 +22,9 @@ const COMMANDS: [(&str, &str, &str); 5] = [
     (
         "decompile",
         "read a compiled script, or a folder of them, back into source",
-        "game out asm",
+        "game out asm names",
     ),
-    ("zone", "take the scripts out of a fastfile", "game out"),
+    ("zone", "take the scripts out of a fastfile", "game out names"),
     ("gscc", "compile, under acts' own command line", "game platform out name defines"),
 ];
 
@@ -51,6 +52,8 @@ struct Args {
     raw: bool,
     #[arg(long, help = "the listing in place of the output")]
     asm: bool,
+    #[arg(long, value_name = "FILE", value_parser = path(), help = "names to show for hashes, a .cdb or a text file, one a flag")]
+    names: Vec<PathBuf>,
     #[arg(short = 'D', value_name = "NAME[=TEXT]", value_parser = define, help = "a define, one a flag")]
     defines: Vec<String>,
     #[arg(short, long, allow_hyphen_values = true, requires = "game", help = "bo6, bo6_v1, bo7, mw4 or pc")]
@@ -276,7 +279,20 @@ fn compile(args: &Args) -> Result<(), ExitCode> {
     Ok(())
 }
 
-fn read_back_script(bytes: &[u8], game: Option<Game>, asm: bool) -> Option<Result<Vec<u8>, String>> {
+fn names(args: &Args) -> Result<Arc<Known>, ExitCode> {
+    let mut known = Known::new();
+    for file in &args.names {
+        let read = Known::read(&read(file)?).map_err(|why| stop(file, why, 2))?;
+        match known.is_empty() {
+            true => known = read,
+            false => _ = known.learn(read.iter()),
+        }
+    }
+
+    Ok(Arc::new(known))
+}
+
+fn read_back_script(bytes: &[u8], game: Option<Game>, asm: bool, known: &Arc<Known>) -> Option<Result<Vec<u8>, String>> {
     use cinnabar::carve::{self, Kind};
 
     let kind = carve::what_raw(bytes);
@@ -285,26 +301,30 @@ fn read_back_script(bytes: &[u8], game: Option<Game>, asm: bool) -> Option<Resul
         None => Some(carve::mended_compiled(bytes)?.1),
     };
 
+    let context = |game| {
+        let mut context = Context::new(game);
+        context.share(known.clone());
+
+        context
+    };
+
     let read = move || match (kind, asm) {
         (None | Some(Kind::Gscbin), _) => {
             let game = game.filter(|game| !game.acts()).ok_or("a .gscbin needs -g <game>")?;
             let compiled = mended.map_or_else(|| carve::compiled(bytes), Ok)?;
 
             match asm {
-                true => Ok(cinnabar::disassemble(&compiled, game)),
-                false => cinnabar::decompile(&compiled, game),
+                true => Ok(context(game).disassemble(&compiled)),
+                false => context(game).decompile(&compiled),
             }
         }
-        (Some(Kind::Jup), false) => cinnabar::decompile(
-            &cinnabar::Compiled {
-                bytecode: bytes.to_vec(),
-                ..Default::default()
-            },
-            Game::Jup,
-        ),
-        (Some(Kind::Object(..)), false) => cinnabar::objects::decompile(bytes),
+        (Some(Kind::Jup), false) => context(Game::Jup).decompile(&cinnabar::Compiled {
+            bytecode: bytes.to_vec(),
+            ..Default::default()
+        }),
+        (Some(Kind::Object(..)), false) => cinnabar::objects::decompile_known(bytes, None, known),
         (Some(Kind::Lua), false) => Err("compiled lua needs --asm".into()),
-        (Some(_), true) => carve::listing(bytes),
+        (Some(_), true) => carve::listing_known(bytes, known),
     };
 
     let text = std::panic::catch_unwind(read).unwrap_or_else(|_| Err("not a valid script for that game".into()));
@@ -315,12 +335,12 @@ fn read_back_script(bytes: &[u8], game: Option<Game>, asm: bool) -> Option<Resul
     }))
 }
 
-fn read_back(bytes: &[u8], game: Option<Game>, asm: bool) -> Result<Vec<u8>, String> {
-    read_back_script(bytes, game, asm).unwrap_or_else(|| Err("not a supported compiled script".into()))
+fn read_back(bytes: &[u8], game: Option<Game>, asm: bool, known: &Arc<Known>) -> Result<Vec<u8>, String> {
+    read_back_script(bytes, game, asm, known).unwrap_or_else(|| Err("not a supported compiled script".into()))
 }
 
 fn decompile(args: &Args) -> Result<(), ExitCode> {
-    let text = read_back(&read(&args.file)?, args.game, args.asm).map_err(|why| stop(&args.file, why, 1))?;
+    let text = read_back(&read(&args.file)?, args.game, args.asm, &names(args)?).map_err(|why| stop(&args.file, why, 1))?;
     match &args.out {
         None if std::io::stdout().is_terminal() => print!("{}", String::from_utf8_lossy(&text)),
         None => std::io::stdout().write_all(&text).map_err(|e| stop(&args.file, e, 2))?,
@@ -366,6 +386,7 @@ fn decompile_folder(args: &Args) -> Result<(), ExitCode> {
         return Err(ExitCode::from(2));
     };
 
+    let known = names(args)?;
     let files = files_under(&args.file);
     let made_dirs: RwLock<HashSet<PathBuf>> = RwLock::new(HashSet::new());
     let ensure_dir = |dir: &Path| -> std::io::Result<()> {
@@ -388,7 +409,7 @@ fn decompile_folder(args: &Args) -> Result<(), ExitCode> {
         };
 
         let target = out.join(file.strip_prefix(&args.file).unwrap_or(file)).with_extension(ext);
-        let written = read_back_script(&bytes, args.game, args.asm)?.and_then(|text| {
+        let written = read_back_script(&bytes, args.game, args.asm, &known)?.and_then(|text| {
             if let Some(parent) = target.parent() {
                 ensure_dir(parent).map_err(|e| e.to_string())?;
             }
@@ -432,6 +453,7 @@ fn kept(name: &str) -> Option<PathBuf> {
 }
 
 fn zone(args: &Args) -> Result<(), ExitCode> {
+    let known = names(args)?;
     let bytes = read(&args.file)?;
     let Some(head) = cinnabar::zone::head(&bytes) else {
         eprintln!("{} is not a supported fastfile", args.file.display());
@@ -477,7 +499,7 @@ fn zone(args: &Args) -> Result<(), ExitCode> {
             continue;
         }
 
-        match read_back(bytes, game, false) {
+        match read_back(bytes, game, false, &known) {
             Ok(source) => match std::fs::write(path.with_extension("gsc"), source) {
                 Ok(()) => sourced += 1,
                 Err(e) => eprintln!("{}: {e}", path.with_extension("gsc").display()),

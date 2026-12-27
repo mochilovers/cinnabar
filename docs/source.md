@@ -60,7 +60,7 @@ mwiii is ported from acts. Paths below are under `src/core/acts/tools/gsc/` unle
 | compiled scripts found in other bytes | `src/carve.rs` | none; cinnabar's own: a script told by its first bytes (`what`), every one in a buffer cut out by its own header (`scan`) |
 | a `.gscbin` | `src/gscbin.rs` | none; gsc-tool's layout, written, and read back even when its line ends or its name were changed |
 | numbers in a script's text | `src/number.rs` | none; each reader (`stoul`, `strtoll`, `atoll`, ..) as the c or c++ function of its name reads, their rules differ |
-| names and their ids | `src/names.rs` | none; the names a program adds or learns, and a name hashed as each game hashes its kind |
+| names and their ids | `src/names.rs` | `deps/dzporter_cdb.cpp` for a `.cdb`; else none, the names a program adds or learns, and a name hashed as each game hashes its kind |
 
 The front end (`src/front/`) doesn't deal with bytes. A game only tells it the build type and which keywords exist. Each
 family of games is a `Backend` (`src/lib.rs`) with `build` (source to `Compiled`), `listing` and `files`. The iw games
@@ -88,7 +88,7 @@ python3 tools/tables.py --names <gsc-tool main checkout>
 | `data/s4_{func,meth,token}.txt` | gsc-tool's four s4 functions, then nengine's `src/game/scripting/tokens/s4_*.cpp`, then the functions and methods of gsc-tool's `main` neither has (`--names`) |
 | `data/{iw5,iw6,iw7,s1,s2,h1,h2}_{code,func,meth,token}.txt` | gsc-tool's `main` branch, `src/gsc/engine/<game>[_pc]_{code,func,meth,token}.cpp` (`tools/tables.py --old`) |
 | `data/s2_{func,token}.txt` | the same files of `main` at `bc3a9b8`, whose tokens are in the order of the game's |
-| `data/{jup,t10_bo6,t11_bo7}_{func,meth}.txt` | acts, HashIndex by ate47 and the games' scripts ([builtins](#builtins)) |
+| `data/{jup,t10_bo6,t11_bo7}_{func,meth}.txt` | acts, HashIndex by ate47, hashes101 by hey101 and jacksonvey and the games' scripts ([builtins](#builtins)) |
 | `data/{iw4,iw5}_docs.txt` | GSCLSP `GSCLSP.Core/data/<game>_builtins.json`, with arguments, descriptions, counts and call frequency (`tools/docs.py`) |
 
 `build.rs` reads the tables at build time and lays each out by the hashes of `src/iw/hash.rs`, which the lookups in
@@ -160,18 +160,27 @@ them. The last run had multiplayer and the campaign of mwiii and mwii, black ops
 | --- | --- | --- | --- |
 | mwiii | acts' `config/funcs_mwiii.csv`, and what the game's scripts import as builtins | 1,833, 1,452 | 2,569, 2,112 |
 | black ops 6 | what scripts of [bo6-source](https://github.com/ate47/bo6-source) call and none defines, compiled by cinnabar | 876, 778 | 1,199, 1,044 |
-| black ops 7 | what scripts of [bo7-source](https://github.com/ate47/bo7-source) import as builtins | 1,876, 1,225 | 2,273, 1,617 |
+| black ops 7 | what scripts of [bo7-source](https://github.com/ate47/bo7-source) import as builtins | 1,876, 1,412 | 2,273, 1,832 |
 
 acts' list has the functions first and the methods after them, with no mark between. The tool puts it where the scripts'
 own calls fit best: two of them say otherwise. The lists of black ops 6 and 7 have only what the scripts read call, not
 all the engine has.
 
 Modern warfare 4's, `data/iw10_{func,meth}.txt`, are black ops 7's and the 132 functions and 169 methods more that the
-616 scripts of its beta import, 215 of these with a name from the tables here. It may have some the game no longer has,
+616 scripts of its beta import, 215 of these with a name from the tables here. The names below are in both. It may have some the game no longer has,
 and lacks what only later versions have.
 
 ```text
 python3 tools/mw4_names.py <folder of modern warfare 4's .gscc>
+```
+
+[hashes101](https://github.com/hey101/hashes101) by hey101 and jacksonvey names 187 functions and 215 methods of black ops 7 that HashIndex does
+not (2026-12-27). `tools/hash_list.py` puts them into the tables of black ops 7 and modern warfare 4, each only where the
+name has the builtin's hash. Run it again after `tools/names.py`. The list itself has no license, so it is not in the
+repository.
+
+```text
+python3 tools/hash_list.py <hashes101-bo7.cdb>
 ```
 
 ## What is not ported

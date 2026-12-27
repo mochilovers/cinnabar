@@ -8,6 +8,8 @@
 - Adds the names of mwiii's & black ops 6 and 7's builtins to the workspace
 - Adds `mwiii_sp`, mwiii's campaign, which has a vm of its own
 - Adds modern warfare 4: `mw4`, and `mw4_1b` & `mw4_1a` for the versions before it. Its beta is `bo7`
+- Adds `--names` to `decompile` & `zone`, which shows the names of a `.cdb`, like hashes101 for black ops 7, or a text file
+- Names 402 more of black ops 7's builtins, from hashes101 by hey101 & jacksonvey
 - Adds `case #text"...":`, a text by itself or by its hash, which compiles to a switch like the game's own, for mwiii & black ops 6 and 7
 - Decompiles an mwiii script with its path as `#file`, so it keeps it under any name
 - Names an mwiii script by its file's path from `--root` where there is no `--name`

@@ -37,6 +37,12 @@ cinnabar decompile Scripts -o dump
 cinnabar zone mp_alien_town.ff -o out
 ```
 
+Black ops 7's scripts hold hashes in place of names. To see the names, download `hashes101-bo7.cdb` from [hashes101](https://github.com/hey101/hashes101) and give it to the decompile:
+
+```powershell
+cinnabar decompile compiled -o dump --names hashes101-bo7.cdb
+```
+
 A loader that runs `acts gscc` can run `cinnabar gscc` with the same arguments. Every flag is listed in [docs/api.md](docs/api.md).
 
 ## Games
@@ -121,6 +127,7 @@ The code has no comments. The explanations are in `docs/`.
 
 - [xensik](https://github.com/xensik/gsc-tool) made gsc-tool, which the IW-based games are ported from
 - [ate47](https://github.com/ate47/atian-cod-tools) made atian-cod-tools (acts), which mwiii, black ops 6/7, lua and fastfiles are ported from, and [HashIndex](https://github.com/ate47/HashIndex), the names of the builtins of mwiii and black ops 6/7
+- [hey101](https://github.com/hey101) made [hashes101](https://github.com/hey101/hashes101), the list of black ops 7's names, with many of its hashes from [jacksonvey](https://github.com/jacksonvey). 402 builtins of black ops 7 have their names from it
 - [Lierrmm](https://github.com/Lierrmm/GSCLSP) & [mjkzy](https://github.com/mjkzy) made GSCLSP, which the workspace is ported from
 
 ## License

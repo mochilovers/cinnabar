@@ -1,6 +1,6 @@
 mod ghosts;
 mod iw;
-mod lz4;
+pub(crate) mod lz4;
 mod records;
 mod treyarch;
 
