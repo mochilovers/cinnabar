@@ -7,7 +7,6 @@
 - [Where it stands](#where-it-stands)
 - [Scripts that do not compile again](#scripts-that-do-not-compile-again)
 - [A negative case](#a-negative-case)
-- [WWII names](#wwii-names)
 - [Modern warfare iii's own scripts](#modern-warfare-iiis-own-scripts)
 - [Black ops 7's own scripts](#black-ops-7s-own-scripts)
 - [A goto out of a switch](#a-goto-out-of-a-switch)
@@ -49,25 +48,6 @@ iw6, iw7, iw8_120, s1, s2, s4, h1 and h2 the game adds `0x800000` to the value i
 their scripts here has a negative case and neither game's code was here to read, so they keep gsc-tool's word.
 
 To settle it: a script of either game with a negative case, its code, or `case -1:` tried in it with both words.
-
-## WWII names
-
-cinnabar's s2 tables are gsc-tool's at `1ce127f1`. Its `cd67abd` changed them, by its own words with tokens checked
-against the retail game:
-
-| what | cinnabar | gsc-tool |
-| --- | --- | --- |
-| tokens | 826 rows | 855 rows: 66 names more, 36 of cinnabar's gone, `printonteam` with one id and not two |
-| function `0x2d2` | `isdefined`, a second id of it | `_func_2D2` |
-
-No name both have compiles to another id. The 36 gone, `giveloadout`, `getrankxp` and `scoreinfo` among them, would be
-written as strings and no longer as ids.
-
-To settle it: compiled scripts of the game, to see which ids they use, as was done for
-[iw8](testing.md#against-gsc-tool). Then `tools/tables.py --old` on a newer checkout, and `tests/golden_older.txt`
-again.
-
-s4 has names left out as well, for [a reason of its own](source.md#where-the-tables-came-from).
 
 ## Modern warfare iii's own scripts
 

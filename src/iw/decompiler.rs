@@ -16,7 +16,7 @@ use crate::{Compiled, FxMap, FxSet};
 pub fn source(spec: Dialect, compiled: &Compiled) -> Result<String, String> {
     crate::stack::spread(|| {
         let mut funcs = disassemble_source(spec, compiled).map_err(|f| f.said)?;
-        if funcs.is_empty() && !compiled.bytecode.is_empty() {
+        if funcs.is_empty() && compiled.bytecode.len() > 1 {
             return Err("not a script for this game, the stack names no function".into());
         }
 

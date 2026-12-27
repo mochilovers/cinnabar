@@ -62,6 +62,9 @@
 - Fixes the workspace offering other builtins from one run to the next where many fit what is typed
 - Fixes `one( [[ f ]]( 1, 2, 3 ) )` being reported as three arguments for `one`
 - Fixes `carve::hash_in` giving mwiii's script hash for black ops 6 & 7, and another hash than the compiler's for a name with a capital letter outside ascii
+- Fixes 36 of wwii's names standing for the wrong id, and adds 66
+- Fixes `f().x[a] = 1;` being refused, for iw5 to h2
+- Fixes a compiled script with nothing in it being passed over, for the iw games
 - Fixes `cinnabar zone` finding no scripts in ghosts' fastfiles
 - Fixes an oodle block over 256 kb being refused where it starts again partway
 - Fixes a decompile on a thread with a small stack crashing the program

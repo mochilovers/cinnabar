@@ -116,7 +116,6 @@ fn no_call_chain(e: &Expr) -> bool {
     match &e.kind {
         E::Call(_) | E::Method(..) => false,
         E::Array(pair) => no_call_chain(&pair[0]),
-        E::Field(obj, _) => no_call_chain(obj),
         _ => true,
     }
 }

@@ -89,6 +89,23 @@ const JUMPS: [&str; 15] = [
 ];
 
 #[test]
+fn an_array_in_a_field_of_a_calls_result_is_written_to() {
+    let source = "g()\n{\n    return level;\n}\n\nf( a )\n{\n    g().x[a] = 1;\n    g().x[a][2] = self g().y;\n    g().z[a]++;\n}\n";
+    for game in IW.into_iter().chain(OLDER) {
+        round_trip(source, "scripts/mp/call_field", game, Build::Dev).unwrap_or_else(|m| panic!("{game:?}: {m}"));
+    }
+
+    assert!(build("g()\n{\n}\n\nf()\n{\n    g()[0] = 1;\n}\n", "x", Game::S2, Build::Dev).is_err());
+}
+
+#[test]
+fn a_script_with_no_functions_reads_back() {
+    for game in IW.into_iter().chain(OLDER) {
+        round_trip("", "scripts/mp/empty", game, Build::Dev).unwrap_or_else(|m| panic!("{game:?}: {m}"));
+    }
+}
+
+#[test]
 fn every_jump_reads_back_as_what_it_was() {
     for game in IW.into_iter().chain(OLDER) {
         let step = IW

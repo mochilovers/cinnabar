@@ -26,7 +26,7 @@ and names, strings, far calls) and the devmap (the line and column of each instr
 | advanced warfare | `s1`, `aw` | 154 | 735 | 1389 | 42942 tokens | local and far, offsets shifted by 10 |
 | infinite warfare | `iw7`, `infinitewarfare` | 153 | 806 | 1483 | 23579 tokens, four bytes | local and far, offsets shifted by 9 |
 | modern warfare remastered | `h1`, `mwr` | 154 | 778 | 1415 | 42947 tokens | local and far, offsets shifted by 10 |
-| wwii | `s2`, `wwii`, `ww2` | 155 | 1000 | 1700 | 826 tokens | local and far, offsets shifted by 8 |
+| wwii | `s2`, `wwii`, `ww2` | 155 | 1000 | 1700 | 855 tokens | local and far, offsets shifted by 8 |
 | modern warfare 2 campaign remastered | `h2`, `mw2cr` | 154 | 800 | 1491 | 42524 tokens | local and far, offsets shifted by 8 |
 | modern warfare 2019 | `iw8`, `mw19` | 190 | 1065 | 2032 | 63179 tokens, four bytes | local and far, offsets shifted by 8 |
 | modern warfare 2019, 1.20.4 | `iw8_120`, `mw19_120` | 190 | 1048 | 1927 | 58048 tokens, four bytes | local and far, offsets shifted by 9 |
@@ -137,6 +137,7 @@ A literal can't take any of them except a string's `.size`, so `( 64 )[0]` needs
 | `old_code`: a new array written two deep, `a["x"]["y"] = 1;`, is `internal: var created but not set` | compiles it, like `main` and the games' own compilers |
 | leaves a local behind, or takes away one too many (`RemoveLocalVariables 255`), where a `break` stands inside an `if` in a loop or a switch, where the last case of a switch has no `break`, where a switch with a `default:` never comes out, and where a `waittill` makes its locals after others that both sides of an `if` keep. What runs next reads another local, and nothing says so | the same locals on every way to a place, as the games' own compilers have them: in their 12,500 scripts here one function of iw9 has not |
 | `old_code`: writes the jumps of an iw9 switch in 16 bits and a zero, where the game reads 24, so every case jumps ahead, out of the script. `main` writes `0xff` there, right up to 32 kb | 24 bits, as the game's own code reads them and all 16,881 cases of its scripts have them. Not tried in the game |
+| `main`: `f().x[a] = 1;` is `expected lvalue for assignment` | compiles it, as `f().x = 1;` is: a script of wwii has one, `864` |
 | an encrypted path, `_encstr_96322092::main();`, dies with `stoul` in iw8 and s4 | keeps the bytes as they were |
 | a recursive header crashes | `recursive header inclusion` |
 | `__DATE__` and `__TIME__` use local time | uses utc |

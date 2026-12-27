@@ -84,6 +84,7 @@ python3 tools/tables.py --names <gsc-tool main checkout>
 | `data/iw9_{func,meth}.txt` | gsc-tool `src/gsc/engine/iw9_{func,meth}.cpp` |
 | `data/s4_{func,meth,token}.txt` | gsc-tool's four s4 functions, then nengine's `src/game/scripting/tokens/s4_*.cpp`, then the functions and methods of gsc-tool's `main` neither has (`--names`) |
 | `data/{iw5,iw6,iw7,s1,s2,h1,h2}_{code,func,meth,token}.txt` | gsc-tool's `main` branch, `src/gsc/engine/<game>[_pc]_{code,func,meth,token}.cpp` (`tools/tables.py --old`) |
+| `data/s2_{func,token}.txt` | the same files of `main` at `bc3a9b8`, whose tokens are in the order of the game's |
 | `data/{jup,t10_bo6,t11_bo7}_{func,meth}.txt` | acts, HashIndex by ate47 and the games' scripts ([builtins](#builtins)) |
 | `data/{iw4,iw5}_docs.txt` | GSCLSP `GSCLSP.Core/data/<game>_builtins.json`, with arguments, descriptions, counts and call frequency (`tools/docs.py`) |
 

@@ -23,7 +23,8 @@ pub fn read(bytes: &[u8]) -> Option<(&str, &[u8], usize, &[u8])> {
     let head = end + 1;
     let (packed, stack, code) = (size_at(bytes, head)?, size_at(bytes, head + 4)?, size_at(bytes, head + 8)?);
     let from = head + 12;
-    let fits = (6..=LONGEST).contains(&packed) && stack <= LONGEST && (1..=LONGEST).contains(&code) && bytes.len() >= from + packed + code;
+    let told = code > 0 || stack == 0;
+    let fits = (6..=LONGEST).contains(&packed) && stack <= LONGEST && code <= LONGEST && told && bytes.len() >= from + packed + code;
     let zlib = bytes.get(from).is_some_and(|b| *b & 0x0f == 8)
         && bytes
             .get(from..)
@@ -182,6 +183,18 @@ mod tests {
             let again = compiled(&broken).unwrap();
             assert_eq!((again.bytecode, again.stack), (good.bytecode.clone(), good.stack.clone()));
         }
+    }
+
+    #[test]
+    fn a_gscbin_with_nothing_in_it_reads_as_an_empty_script() {
+        let empty = b"1221\0\x08\0\0\0\0\0\0\0\0\0\0\0\x78\xda\x03\0\0\0\0\x01";
+        assert_eq!(what(empty), Some(Kind::Gscbin));
+
+        let read = compiled(empty).unwrap();
+        assert!(read.bytecode.is_empty() && read.stack.is_empty());
+
+        let text = crate::decompile(&read, Game::S2).unwrap();
+        assert!(text.lines().all(|line| line.is_empty() || line.starts_with("//")), "{text}");
     }
 
     #[test]
