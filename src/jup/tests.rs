@@ -6,7 +6,7 @@ use super::disassembler::{Script, decode};
 use super::hash;
 use super::object::{EXPORT_SIZE, at};
 use super::opcode::{Op, Operand, table};
-use super::vm::{BO6, BO6_V1, BO7, MWIII, Vm};
+use super::vm::{BO6, BO6_V1, BO7, MW4, MWIII, Vm};
 use crate::names::Heard;
 
 const HEADER: usize = 0x60;
@@ -387,6 +387,7 @@ fn a_value_the_file_never_pushes_is_marked_and_compiles() {
         let (value, set) = (byte(Op::EvalLocalVariableCached), byte(Op::SetLocalVariableCached));
         let mut code = vec![value, 1, byte(Op::JumpOnTrue), 3, 0, byte(Op::Jump), 2, 0, value, 1, set, 0];
         code.extend([value, 1, byte(Op::CastFieldObject), set, 0]);
+        code.extend([byte(Op::End); 3]);
 
         code
     });
@@ -408,7 +409,7 @@ fn a_field_read_with_no_object_is_read_from_the_call_before_it() {
         let mut code = vec![byte(Op::PreScriptCall), byte(Op::EvalLocalVariableCached), 1];
         code.extend([byte(Op::ScriptFunctionCallPointer), byte(Op::EvalFieldVariable)]);
         code.extend(0xabcu64.to_le_bytes());
-        code.extend([byte(Op::SetLocalVariableCached), 0]);
+        code.extend([byte(Op::SetLocalVariableCached), 0, byte(Op::End)]);
 
         code
     });
@@ -453,6 +454,19 @@ fn a_loop_over_an_array_the_game_clears_after_is_a_foreach() {
         text.contains("    foreach ( var_b in var_a )\n    {\n        var_c = var_b;\n    }\n}\n"),
         "{text}"
     );
+}
+
+#[test]
+fn a_long_number_kept_without_its_sign_is_negative() {
+    let source = "function_f(var_a) { var_b = 4294967296; }";
+    let text = patched_for(&MW4, source, Op::GetLongInteger, |byte| {
+        let mut code = vec![byte(Op::NegUnsignedLongInteger)];
+        code.extend(4_294_967_301u64.to_le_bytes());
+
+        code
+    });
+
+    assert!(text.contains("    var_b = -4294967301;\n"), "{text}");
 }
 
 #[test]

@@ -2,6 +2,7 @@ use std::fmt::Write as _;
 
 use crate::encoding::{encrypted, write_encstr};
 use crate::fault::{Done, Fault};
+use crate::iw::crypt::decrypt_string;
 use crate::iw::function::{Func, Inst};
 use crate::iw::names::{Dialect, stem};
 use crate::iw::opcode::Op;
@@ -79,6 +80,10 @@ impl<'a> Reader<'a> {
 }
 
 const ENCRYPTED_DEFAULT: &[u8] = &[0xBA, 0x4C, 0x02, 0x81];
+
+fn writable(name: &[u8]) -> bool {
+    !name.first().is_none_or(u8::is_ascii_digit) && name.iter().all(|b| matches!(b, b'a'..=b'z' | b'0'..=b'9' | b'_' | b'/' | b'.'))
+}
 
 fn decrypt(bytes: &[u8]) -> Text {
     if encrypted(bytes) {
@@ -289,6 +294,27 @@ fn read(spec: Dialect, compiled: &Compiled, source: bool) -> Done<Vec<Func>> {
 }
 
 impl Disassembler<'_> {
+    fn plain(&self, bytes: &[u8]) -> Option<Vec<u8>> {
+        match encrypted(bytes) {
+            true => decrypt_string(self.spec.tables().crypt()?, bytes),
+            false => None,
+        }
+    }
+
+    // disassembler::decrypt_string
+    fn string(&mut self) -> Done<Text> {
+        let bytes = self.stack.cstr()?;
+
+        Ok(self.plain(bytes).map_or_else(|| decrypt(bytes), |plain| plain.as_slice().into()))
+    }
+
+    fn word(&mut self) -> Done<Text> {
+        let bytes = self.stack.cstr()?;
+        let plain = self.plain(bytes).filter(|name| writable(name));
+
+        Ok(plain.map_or_else(|| decrypt(bytes), |plain| plain.as_slice().into()))
+    }
+
     fn token_name(&self, id: u32) -> Text {
         let name = self.spec.token_name(id);
 
@@ -300,7 +326,7 @@ impl Disassembler<'_> {
 
     fn token(&mut self, id: u32) -> Done<Text> {
         match id {
-            0 => self.stack.cstr().map(decrypt),
+            0 => self.word(),
             id => Ok(self.token_name(id)),
         }
     }
@@ -429,16 +455,16 @@ impl Disassembler<'_> {
             }
             Op::GetString | Op::GetIString => {
                 self.script.take(if p.str4 { 4 } else { 2 })?;
-                data.push(decrypt(self.stack.cstr()?));
+                data.push(self.string()?);
             }
             Op::GetAnimation => {
                 self.script.take(if p.str4 { 8 } else { 4 })?;
-                data.push(decrypt(self.stack.cstr()?));
-                data.push(decrypt(self.stack.cstr()?));
+                data.push(self.string()?);
+                data.push(self.word()?);
             }
             Op::GetAnimTree => {
                 self.script.take(1)?;
-                data.push(decrypt(self.stack.cstr()?));
+                data.push(self.string()?);
             }
             Op::GetUnkxHash => data.push(text!("{:08X}", self.script.u32()?)),
             Op::GetStatHash | Op::GetEnumHash | Op::GetDvarHash => data.push(text!("{:016X}", self.script.u64()?)),
@@ -484,7 +510,7 @@ impl Disassembler<'_> {
 
                         match id > self.spec.str_count {
                             true => match self.stack.id(p.tok4)? {
-                                0 => decrypt(self.stack.cstr()?),
+                                0 => self.word()?,
                                 n => n.into(),
                             },
                             false => self.token_name(id),
@@ -693,7 +719,10 @@ impl Disassembler<'_> {
 
         match value == 0 && !named {
             true => data.push("default".into()),
-            false => data.extend(["case".into(), "2".into(), decrypt(text)]),
+            false => {
+                let text = self.plain(text).map_or_else(|| decrypt(text), |plain| plain.as_slice().into());
+                data.extend(["case".into(), "2".into(), text]);
+            }
         }
 
         Ok(())

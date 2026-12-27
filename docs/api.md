@@ -16,7 +16,7 @@ For C and C++, see [c.md](c.md).
 ## Library
 
 ```rust
-pub enum Game { Iw5, Iw6, Iw7, Iw8, Iw8_120, Iw9, S1, S2, S4, H1, H2, Jup, JupSp, Bo6, Bo6V1, Bo7 }   // Game::ALL, Game::from_name, Game::name
+pub enum Game { Iw5, Iw6, Iw7, Iw8, Iw8_120, Iw9, S1, S2, S4, H1, H2, Jup, JupSp, Bo6, Bo6V1, Bo7, Mw4, Mw4_1b, Mw4_1a }   // Game::ALL, Game::from_name, Game::name
 
 pub struct Mistake { pub line: usize, pub col: usize, pub said: String }   // 1-based
 pub struct Compiled { pub bytecode: Vec<u8>, pub stack: Vec<u8>, pub devmap: Vec<u8> }
@@ -55,7 +55,8 @@ pub fn zone::scripts(zone: &[u8], head: &zone::Head) -> Vec<(String, Vec<u8>)>;
 - `Game::from_name` takes gsc-tool's name or a common one, in any case: `iw5`/`mw3`, `iw6`/`ghosts`,
   `iw7`/`infinitewarfare`, `iw8`/`mw19`, `iw8_120`/`mw19_120`, `iw9`/`mw22`, `s1`/`aw`, `s2`/`wwii`/`ww2`,
   `s4`/`vanguard`, `h1`/`mwr`, `h2`/`mw2cr`, `jup`/`mwiii`/`mw23`, `jup_sp`/`mwiii_sp`/`mw23a`, `bo6`/`t10`/`cer`/
-  `blackops6`, `bo6_v1`, `bo7`/`t11`/`sat`/`blackops7`. `Game::name` is gsc-tool's, and `jup_sp` mwiii's campaign.
+  `blackops6`, `bo6_v1`, `bo7`/`t11`/`sat`/`blackops7`, `mw4`/`iw10`/`modernwarfare7`, `mw4_1b`/`iw10_1b`/`modernwarfare7_1b`,
+  `mw4_1a`/`iw10_1a`/`modernwarfare7_1a`. `Game::name` is gsc-tool's, and `jup_sp` mwiii's campaign.
 - `check` lexes, preprocesses, parses and compiles without producing output. It reads no other
   file. An `#include` it can't read is trusted (a call that nothing else matches is assumed to be there)
   and an `#inline` header is treated as empty. It is fast enough to run on every keystroke (a
@@ -148,7 +149,7 @@ assembly and the decompile know it, and so does the workspace, through `sense::I
 
 | case | iw5 to iw8, s1, s2, s4, h1, h2 | iw9, mwiii, black ops 6 and 7 |
 | --- | --- | --- |
-| kinds taken | function, method, token, path, which is a token with a folder in it | iw9: function, method, token, path; the others: every kind but opcode, and omnvar for black ops 7 alone |
+| kinds taken | function, method, token, path, which is a token with a folder in it | iw9: function, method, token, path; the others: every kind but opcode, and omnvar for black ops 7 and modern warfare 4 alone |
 | id | given, or the first after the last the table and the context hold | the name's hash; any other is `Refused::Hashed` |
 | last id | `0xFFFF`; a token's `0xFFFE`, or `0xFFFFFFFE` where the game writes four bytes; past it, or a token's 0, `Refused::Range` | |
 | no id left after the last | `Refused::Full` | |
@@ -182,7 +183,7 @@ second.
 | `Path` | a script, `maps/mp/_utility` | the tokens that are one | none | none |
 | `Opcode` | an instruction, `OP_End`, by its byte | its table | its table | its table |
 | `Hash`, `Dvar`, `Asset`, `Tag`, `Script` | `#"x"`, `@"x"`, `%"x"`, `t"x"`, `s"x"` | none | none | none |
-| `Omnvar` | black ops 7's `o"x"` | none | none | none |
+| `Omnvar` | black ops 7's and modern warfare 4's `o"x"` | none | none | none |
 | `Text` | [the text of a `case`](mwiii.md#switches), capitals and all | none | none | none |
 
 - "Its table" is a list cinnabar comes with, "none" a kind that has only the names a context was given.
@@ -274,7 +275,7 @@ cinnabar gscc <file.gsc> -g <game> [-p <platform>] [-o out] [--name asset/name.g
 
 | flag | does |
 | --- | --- |
-| `-g` | the game: `iw5`, `iw6`, `iw7`, `iw8`, `iw8_120`, `iw9`, `s1`, `s2`, `s4`, `h1`, `h2`, `mwiii`, `mwiii_sp`, `bo6`, `bo6_v1`, `bo7`, or any name `Game::from_name` takes |
+| `-g` | the game: `iw5`, `iw6`, `iw7`, `iw8`, `iw8_120`, `iw9`, `s1`, `s2`, `s4`, `h1`, `h2`, `mwiii`, `mwiii_sp`, `bo6`, `bo6_v1`, `bo7`, `mw4`, `mw4_1b`, `mw4_1a`, or any name `Game::from_name` takes |
 | `-o` | where to write. Defaults to the input's name, and a decompile prints to the console |
 | `--name` | the script's name inside the game (`__FILE__`). For mwiii and black ops 6 and 7 it is hashed into the header. Without it mwiii and its campaign take the file's path from `--root`, or no name where the file is outside of it, and the others and `gscc` a zero hash, as acts does |
 | `-g` with a `.csc`, by its name or `--name` | a client script. Its includes and its calls into other scripts end in `.csc` |
@@ -283,7 +284,7 @@ cinnabar gscc <file.gsc> -g <game> [-p <platform>] [-o out] [--name asset/name.g
 | `--raw` | write `.cgsc` and `.cgsc.stack` as zonetool takes them, not `.gscbin` (iw games) |
 | `--asm` | print the listing instead of writing files. With `decompile`, shows the listing instead of source |
 | `-D` | a define, as gsc-tool's and acts' `-DNAME` or `-DNAME=text`, one a flag |
-| `-p` | acts' platform. `bo6` or `bo6_v1` picks the black ops 6 opcode map, `bo7` is the only black ops 7 map, `pc` does nothing and anything else is refused |
+| `-p` | acts' platform. `bo6` or `bo6_v1` picks the black ops 6 opcode map, `bo7` or `mw4` picks the map of vm 1a, black ops 7's or [modern warfare 4's](mwiii.md#modern-warfare-4), `pc` does nothing and anything else is refused |
 
 A compile writes `.gscbin` and `.gscmap` files like gsc-tool. For mwiii and black ops 6 and 7 it writes a `.gscc`
 like acts, adding `.gscc` to whatever `-o` says and creating any folders.

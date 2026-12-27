@@ -5,11 +5,11 @@ use super::lex::lowered;
 use super::scan::{Func, Scanned, Set, inactive, read_at, scan};
 use crate::Context;
 
-pub const TREYARCH: [&str; 8] = ["t7", "t8", "t9", "jup", "jup_sp", "bo6", "bo6_v1", "bo7"];
+pub const TREYARCH: [&str; 11] = ["t7", "t8", "t9", "jup", "jup_sp", "bo6", "bo6_v1", "bo7", "mw4", "mw4_1b", "mw4_1a"];
 
-pub const GAMES: [&str; 24] = [
+pub const GAMES: [&str; 27] = [
     "iw3", "iw4", "iw5", "iw6", "iw7", "iw8", "iw8_120", "iw9", "s1", "s2", "s4", "t4", "t5", "t6", "t7", "t8", "t9", "h1", "h2", "jup",
-    "jup_sp", "bo6", "bo6_v1", "bo7",
+    "jup_sp", "bo6", "bo6_v1", "bo7", "mw4", "mw4_1b", "mw4_1a",
 ];
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -212,7 +212,7 @@ fn docs(text: &str) -> impl Iterator<Item = Builtin> + '_ {
 }
 
 pub fn knows_engine(game: &str) -> bool {
-    !matches!(game, "bo6" | "bo6_v1" | "bo7") && !names_of(game).0.is_empty()
+    !matches!(game, "bo6" | "bo6_v1" | "bo7" | "mw4" | "mw4_1b" | "mw4_1a") && !names_of(game).0.is_empty()
 }
 
 pub fn engine_builtins(game: &str) -> Vec<Builtin> {
@@ -334,7 +334,10 @@ impl Index {
     }
 
     pub fn names_engine(&self, qualifier: &str) -> bool {
-        let family = matches!(self.game.as_str(), "jup" | "jup_sp" | "bo6" | "bo6_v1" | "bo7");
+        let family = matches!(
+            self.game.as_str(),
+            "jup" | "jup_sp" | "bo6" | "bo6_v1" | "bo7" | "mw4" | "mw4_1b" | "mw4_1a"
+        );
 
         family && qualifier.eq_ignore_ascii_case("builtin")
     }

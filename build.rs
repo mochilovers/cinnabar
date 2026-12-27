@@ -257,6 +257,32 @@ fn emit_hash_map64(out_dir: &Path, tag: &str, text: &str) -> String {
     format!("HashMap64 {{ strings: {strings}, slots: {slots}, mask: {mask} }}")
 }
 
+fn emit_crypt(out_dir: &Path, name: &str, text: &str) -> String {
+    let mut routines = Vec::new();
+    let mut turns: Vec<u8> = Vec::new();
+    for line in text.lines().filter(|line| !line.starts_with('#')) {
+        let (way, value) = line.split_once(' ').unwrap_or((line, "0"));
+        let key = match way {
+            "rot" => {
+                assert!(value.len() == 254, "a row of {} turns", value.len());
+                turns.extend(value.bytes().map(|digit| digit - b'0'));
+
+                turns.len() as i32 / 254 - 1
+            }
+            _ => value.parse().unwrap(),
+        };
+
+        routines.push(way.as_bytes()[0]);
+        routines.extend_from_slice(&key.to_le_bytes());
+    }
+
+    assert!(routines.len() == 64 * 43 * 5, "{} bytes of routines", routines.len());
+    let routines = embed(out_dir, &format!("{name}_crypt.bin"), &routines);
+    let turns = embed(out_dir, &format!("{name}_turns.bin"), &turns);
+
+    format!("Some(Crypt {{ routines: {routines}, turns: {turns} }})")
+}
+
 fn data(root: &Path, name: &str) -> String {
     let path = format!("data/{name}.txt");
     println!("cargo::rerun-if-changed={path}");
@@ -323,6 +349,11 @@ fn main() {
             tokens_expr = format!("NameMap::Older(OlderMap {{ last: LAST_120, own: &{tokens_expr}, newer: &IW8.tokens }})");
         }
 
+        let crypt_expr = match name {
+            "iw8" => emit_crypt(out_dir, name, &data(root, "iw8_crypt")),
+            _ => "None".to_string(),
+        };
+
         let _ = writeln!(iw_gen, "static {ident}: Tables = Tables {{");
         let _ = writeln!(iw_gen, "    code: {},", codes.by_byte());
         let _ = writeln!(iw_gen, "    ids: build_ids({}),", codes.by_op());
@@ -331,6 +362,7 @@ fn main() {
         let _ = writeln!(iw_gen, "    tokens: {tokens_expr},");
         let _ = writeln!(iw_gen, "    func_hashes: {fhash_expr},");
         let _ = writeln!(iw_gen, "    meth_hashes: {mhash_expr},");
+        let _ = writeln!(iw_gen, "    crypt: {crypt_expr},");
         let _ = writeln!(iw_gen, "}};");
         let _ = writeln!(iw_gen, "pub fn {name}() -> &'static Tables {{ &{ident} }}");
     }
@@ -344,6 +376,9 @@ fn main() {
         ("bo6", "BO6", "t10_bo6_code"),
         ("bo6_v1", "BO6_V1", "t10_bo6v1_code"),
         ("bo7", "BO7", "t11_bo7_code"),
+        ("mw4", "MW4", "iw10_code"),
+        ("mw4_1b", "MW4_1B", "iw10_1b_code"),
+        ("mw4_1a", "MW4_1A", "iw10_1a_code"),
     ];
 
     let mut jup_gen = String::new();

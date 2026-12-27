@@ -51,10 +51,13 @@ pub enum Game {
     Bo6,
     Bo6V1,
     Bo7,
+    Mw4,
+    Mw4_1b,
+    Mw4_1a,
 }
 
 impl Game {
-    pub const ALL: [Game; 16] = [
+    pub const ALL: [Game; 19] = [
         Game::Iw5,
         Game::Iw6,
         Game::Iw7,
@@ -71,6 +74,9 @@ impl Game {
         Game::Bo6,
         Game::Bo6V1,
         Game::Bo7,
+        Game::Mw4,
+        Game::Mw4_1b,
+        Game::Mw4_1a,
     ];
 
     pub fn from_name(name: &str) -> Option<Game> {
@@ -91,6 +97,9 @@ impl Game {
             "bo6" | "t10" | "cer" | "blackops6" => Some(Game::Bo6),
             "bo6_v1" | "bo6v1" => Some(Game::Bo6V1),
             "bo7" | "t11" | "sat" | "blackops7" => Some(Game::Bo7),
+            "mw4" | "iw10" | "modernwarfare7" => Some(Game::Mw4),
+            "mw4_1b" | "iw10_1b" | "modernwarfare7_1b" => Some(Game::Mw4_1b),
+            "mw4_1a" | "iw10_1a" | "modernwarfare7_1a" => Some(Game::Mw4_1a),
             _ => None,
         }
     }
@@ -113,11 +122,17 @@ impl Game {
             Game::Bo6 => "bo6",
             Game::Bo6V1 => "bo6_v1",
             Game::Bo7 => "bo7",
+            Game::Mw4 => "mw4",
+            Game::Mw4_1b => "mw4_1b",
+            Game::Mw4_1a => "mw4_1a",
         }
     }
 
     pub fn acts(self) -> bool {
-        matches!(self, Game::Jup | Game::JupSp | Game::Bo6 | Game::Bo6V1 | Game::Bo7)
+        matches!(
+            self,
+            Game::Jup | Game::JupSp | Game::Bo6 | Game::Bo6V1 | Game::Bo7 | Game::Mw4 | Game::Mw4_1b | Game::Mw4_1a
+        )
     }
 
     pub fn define_of(self, arg: &str) -> Option<Define> {
@@ -147,6 +162,9 @@ impl Game {
             Game::Bo6 => &jup::BO6,
             Game::Bo6V1 => &jup::BO6_V1,
             Game::Bo7 => &jup::BO7,
+            Game::Mw4 => &jup::MW4,
+            Game::Mw4_1b => &jup::MW4_1B,
+            Game::Mw4_1a => &jup::MW4_1A,
         }
     }
 }

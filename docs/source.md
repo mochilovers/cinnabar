@@ -6,6 +6,7 @@
 - [Where the tables came from](#where-the-tables-came-from)
 - [Builtins](#builtins)
 - [What is not ported](#what-is-not-ported)
+- [Last compared](#last-compared)
 - [Upstream names](#upstream-names)
 - [Licenses](#licenses)
 
@@ -26,6 +27,7 @@ from its `main` branch, and their rules are turned on in the same files by a gam
 | a switch's cases in order | `src/iw/stable_sort.rs` | none; libstdc++'s `std::stable_sort`: `main` compares only integer cases, so its steps decide where the others land |
 | assembler | `src/iw/assembler.rs` | `assembler.cpp` |
 | disassembler, listing | `src/iw/disassembler.rs` | `disassembler.cpp`, `source.cpp` |
+| mw2019's encrypted strings | `src/iw/crypt.rs` | `main` branch: `context.cpp` (`decrypt_string`), `engine/iw8_crypt.cpp` |
 | decompiler | `src/iw/decompiler.rs` | `decompiler.cpp` |
 | its tree | `src/iw/tree.rs` | `common/ast.hpp` |
 | printer | `src/iw/printer.rs` | `source.cpp` (`source::dump` of a program) |
@@ -79,6 +81,7 @@ python3 tools/tables.py --names <gsc-tool main checkout>
 | --- | --- |
 | `data/{iw8,iw9,s4}_code.txt` | gsc-tool `src/gsc/engine/<game>_code.cpp` |
 | `data/iw8_{func,meth,token}.txt` | gsc-tool's `main` branch at `bc3a9b8`, `src/gsc/engine/iw8_{func,meth,token}.cpp`, each name with one id and 82 methods with their right one (`--names`) |
+| `data/iw8_crypt.txt` | gsc-tool's `main` branch at `bc3a9b8`, `src/gsc/engine/iw8_crypt.cpp`: how each kind of encrypted string is read, a line for each, with the turns of a `rot` on it (`--names`) |
 | `data/iw8_120_{func,meth}.txt` | gsc-tool `src/gsc/engine/iw8_{func,meth}.cpp`, up to the last id game version 1.20.4 has |
 | `data/iw8_120_token.txt` | the names iw8_120 has at another id than iw8, from `main`'s `iw8_token.cpp` (`--names`). The rest are iw8's own up to `0xe2c0`, and so are the opcodes |
 | `data/iw9_{func,meth}.txt` | gsc-tool `src/gsc/engine/iw9_{func,meth}.cpp` |
@@ -117,7 +120,9 @@ python3 tools/jup_tables.py <atian-cod-tools checkout>
 
 `tools/t10_tables.py` writes black ops 6's two maps, `data/t10_bo6_code.txt` (`PLATFORM_BO6`) and
 `data/t10_bo6v1_code.txt` (`PLATFORM_BO6_V1`), from `gsc_opcodes_t10_14.hpp`, and black ops 7's one,
-`data/t11_bo7_code.txt` (`PLATFORM_BO7`), from `gsc_opcodes_sat_1a.hpp`.
+`data/t11_bo7_code.txt` (`PLATFORM_BO7`), from `gsc_opcodes_sat_1a.hpp`, and modern warfare 4's three,
+`data/iw10_code.txt`, `data/iw10_1b_code.txt` and `data/iw10_1a_code.txt` (`PLATFORM_MW4`), from
+`gsc_opcodes_iw10_{1c,1b,1a}.hpp`.
 
 ```text
 python3 tools/t10_tables.py <atian-cod-tools checkout>
@@ -161,6 +166,14 @@ acts' list has the functions first and the methods after them, with no mark betw
 own calls fit best: two of them say otherwise. The lists of black ops 6 and 7 have only what the scripts read call, not
 all the engine has.
 
+Modern warfare 4's, `data/iw10_{func,meth}.txt`, are black ops 7's and the 132 functions and 169 methods more that the
+616 scripts of its beta import, 215 of these with a name from the tables here. It may have some the game no longer has,
+and lacks what only later versions have.
+
+```text
+python3 tools/mw4_names.py <folder of modern warfare 4's .gscc>
+```
+
 ## What is not ported
 
 - listings turned back into bytes (gsc-tool's `asm` mode)
@@ -169,10 +182,26 @@ all the engine has.
 - big endian console targets; every game here is pc and little endian
 - a lua decompiler (acts has none), luajit 2.0's bytecode; zstd, oodle's other codecs and fastfile patches (acts'
   bdiff); a fastfile's assets past its scripts
-- from acts: its other vms (black ops 2, the t10 family but black ops 6's 14, the sat family but black ops 7's 1a, mw4's
-  iw10 1b), its new ast compiler (`--ast`), the string decryption of black ops 4 and cold war (`decryptutils`), acts' own
+- from acts: its other vms (black ops 2, the t10 family but black ops 6's 14, the sat family but black ops 7's 1a), its new ast compiler (`--ast`), the string decryption of black ops 4 and cold war (`decryptutils`), acts' own
   debug data (`GSC_ACTS_DEBUG`), client scripts (`.csc`), several inputs in one `.gscc`, `--detour`, the debug file of
   `-d`, `--crc`, `--obfuscate`, `--define-as-constxpr` and `--mod-tool`, which `gscc -g mwiii --name` doesn't use
+
+## Last compared
+
+The last commit of each project whose changes were read and taken over, or left out as [above](#what-is-not-ported)
+(2026-12-27). Start from here the next time.
+
+| project | branch | commit |
+| --- | --- | --- |
+| [gsc-tool](https://github.com/xensik/gsc-tool) | `main` | `bc3a9b8` |
+| [atian-cod-tools](https://github.com/ate47/atian-cod-tools) | `main` | `9add5fcc` |
+
+```text
+git log bc3a9b8..origin/main
+git log 9add5fcc..upstream/main
+```
+
+The `1ce127f1` and `b85fb92c` named elsewhere are what the test files were made with.
 
 ## Upstream names
 

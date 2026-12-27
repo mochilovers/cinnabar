@@ -89,6 +89,7 @@ ops! {
     GetNegByte = "GetNegByte",
     GetNegUnsignedInteger = "GetNegUnsignedInteger",
     GetNegUnsignedShort = "GetNegUnsignedShort",
+    NegUnsignedLongInteger = "NegUnsignedLongInteger",
     GetObjectType = "GetObjectType",
     GetResolveFunction = "GetResolveFunction",
     GetSelf = "GetSelf",

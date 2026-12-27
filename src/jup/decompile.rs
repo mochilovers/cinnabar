@@ -249,6 +249,7 @@ fn insts(
             (Op::IwGetTagHash, _) => Arg::Hash(u32_at(0) as u64),
             (Op::GetFloat, _) => Arg::Float(f32_at(0)),
             (Op::GetLongInteger, _) => Arg::Int(u64_at(0) as i64),
+            (Op::NegUnsignedLongInteger, _) => Arg::Int((u64_at(0) as i64).wrapping_neg()),
             (Op::IwGetAnimation, _) => match script.anims.get(&data) {
                 Some((tree, anim)) => Arg::Anim(kept(tree), kept(anim)),
                 None => return Err(format!("an anim with no name at {:#x}", inst.at)),

@@ -127,7 +127,7 @@ fn a_letter_outside_ascii_goes_through_a_file_and_a_pipe_as_its_byte() {
     let source = b"init()\n{\n    level.said = \"caf\xe9 \xc3\xa9\";\n}\n";
     let said = b"\"caf\xe9 \xc3\xa9\"";
 
-    for game in ["iw6", "mwiii", "bo7"] {
+    for game in ["iw6", "mwiii", "bo7", "mw4"] {
         let [first, read, second] = ["first.gsc", "read.gsc", "second.gsc"].map(|name| dir.join(format!("{game}_{name}")));
         std::fs::write(&first, source).unwrap();
         let build = |file: &Path| {

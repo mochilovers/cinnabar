@@ -1,4 +1,5 @@
 use crate::fault::{Done, Fault};
+use crate::iw::crypt::Crypt;
 use crate::iw::hash::{fnv, fnv_path, hash_bytes, mix64};
 use crate::iw::opcode::{self, Op};
 use crate::number::parse_hex;
@@ -288,6 +289,7 @@ pub struct Tables {
     tokens: NameMap,
     func_hashes: HashMap64,
     meth_hashes: HashMap64,
+    crypt: Option<Crypt>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -326,6 +328,11 @@ impl Tables {
             true => u32::try_from(id).ok().and_then(|id| ids.get_name(id)),
             false => hashes.get(id),
         }
+    }
+
+    #[inline]
+    pub fn crypt(&self) -> Option<&Crypt> {
+        self.crypt.as_ref()
     }
 
     pub fn each(&self, sort: Sort) -> Vec<(&'static str, u64)> {

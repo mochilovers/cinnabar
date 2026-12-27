@@ -46,7 +46,7 @@ mwiii has its own names, from acts' list and the game's scripts. Black ops 6 and
 is not every one the engine has, so a call that matches none of them isn't marked.
 
 The supported games (`sense::GAMES`) are iw3, iw4, iw5, iw6, iw7, iw8, iw8_120, iw9, s1, s2, s4, t4, t5, t6, t7, t8, t9,
-h1, h2, jup, jup_sp, bo6, bo6_v1 and bo7.
+h1, h2, jup, jup_sp, bo6, bo6_v1, bo7, mw4, mw4_1b and mw4_1a.
 
 ## Problems
 

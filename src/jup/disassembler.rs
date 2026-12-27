@@ -169,7 +169,7 @@ fn operand_len(vm: &Vm, r: Reader, op: Op, at: usize) -> Result<usize, String> {
 pub fn decode(bytes: &[u8]) -> Result<Script, String> {
     let r = Reader { bytes };
     let vm = vm::of_bytes(bytes)
-        .ok_or("not an mwiii, black ops 6 or black ops 7 script (magic 0xa0d4353478a, 0xa0d4353478b, 0xa0d43534714, 0xa0d4353471a)")?;
+        .ok_or("not an mwiii, black ops 6, black ops 7 or mw4 script (magic 0xa0d4353478a, 0xa0d4353478b, 0xa0d43534714, 0xa0d4353471a, 0xa0d4353471b, 0xa0d4353471c)")?;
 
     if bytes.len() < vm.header() {
         return Err(format!("a {} header is {:#x} bytes", vm.name, vm.header()));

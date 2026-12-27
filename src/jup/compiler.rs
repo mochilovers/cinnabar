@@ -886,9 +886,7 @@ impl<'a> Unit<'a> {
             }
         }
 
-        if self.vm.folds_local_sets {
-            fold_local_sets(&mut f.nodes);
-        }
+        fold_local_sets(&mut f.nodes);
 
         let locals = Node::Locals { params: f.params as usize };
         f.nodes.insert(

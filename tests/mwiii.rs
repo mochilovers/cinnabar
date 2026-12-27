@@ -5,7 +5,16 @@ use cinnabar::{Build, Compiled, Context, Game, Include, Kind, Options, compile, 
 use corpora::knowing;
 
 const BOTH: [Game; 2] = [Game::Jup, Game::JupSp];
-const ALL: [Game; 5] = [Game::Jup, Game::JupSp, Game::Bo6, Game::Bo6V1, Game::Bo7];
+const ALL: [Game; 8] = [
+    Game::Jup,
+    Game::JupSp,
+    Game::Bo6,
+    Game::Bo6V1,
+    Game::Bo7,
+    Game::Mw4,
+    Game::Mw4_1b,
+    Game::Mw4_1a,
+];
 const ALL_HASH: u64 = 0xe6f0_9b19_0519_daa4;
 const UNKNOWN: u64 = 0xfac2_c5f6_bddd_49be;
 const DEFAULT: u64 = 0xddef_deff_deff_deff;
@@ -154,7 +163,7 @@ fn a_call_by_path_finds_the_script_by_its_name() {
         assert_eq!(called.bytecode[import + 19] & 0x20, 0x20);
     }
 
-    for game in [Game::Bo6, Game::Bo6V1, Game::Bo7] {
+    for game in [Game::Bo6, Game::Bo6V1, Game::Bo7, Game::Mw4, Game::Mw4_1b, Game::Mw4_1a] {
         assert_eq!(files(&made(bare, "scripts/mymod.gsc", game)), []);
     }
 }

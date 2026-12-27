@@ -137,7 +137,6 @@ pub struct Vm {
     // T10GSCOBJHandler::GetDefaultChecksum
     pub default_checksum: u32,
     pub checksum_hashed: bool,
-    pub folds_local_sets: bool,
     pub marks_flat_args: bool,
     // MW23GSCOBJHandler
     pub campaign: bool,
@@ -263,7 +262,6 @@ pub static MWIII: Vm = Vm {
     vararg: false,
     default_checksum: 0,
     checksum_hashed: false,
-    folds_local_sets: true,
     marks_flat_args: false,
     campaign: false,
     defines: &["_SUPPORTS_GCSC", "_JUP", "_PC", "_GSC"],
@@ -323,7 +321,6 @@ pub static BO6: Vm = Vm {
     vararg: true,
     default_checksum: 0x2F6BD24A,
     checksum_hashed: false,
-    folds_local_sets: true,
     marks_flat_args: false,
     campaign: false,
     defines: &["_SUPPORTS_GCSC", "_T10", "_BLACK_OPS_6", "_GSC"],
@@ -343,16 +340,63 @@ pub static BO7: Vm = Vm {
     table: opcode::bo7,
     funcs: T11_FUNCS,
     checksum_hashed: true,
-    folds_local_sets: false,
     marks_flat_args: true,
     defines: &["_SUPPORTS_GCSC", "_T11", "_BLACK_OPS_7", "_GSC"],
     ..BO6
 };
 
+const IW10_FUNCS: &[OpFunc] = funcs! {
+    t10_scr;
+    "waittill", "<caller> waittill(event, var*)", IwSingleWaitTill, SELF_PARAM | UNPACK | RETURN_VALUE, 1..=255;
+    "isdefined", "isdefined(object) -> bool", IsDefined, RETURN_VALUE, 1..=1;
+    "notify", "<caller> notify(event, param*)", IwNotify, SELF_PARAM | USE_PRE_SCRIPT_CALL, 1..=255;
+    "endon", "<caller> endon(event+)", SatEndon, SELF_PARAM | USE_PRE_SCRIPT_CALL, 1..=255;
+    "wait", "wait(time)", Wait, 0, 1..=1;
+    "waitframe", "waitframe()", IwWaitFrame, 0, 0..=0;
+    "getthread", "getthread() -> thread", IwGetThread, RETURN_VALUE, 0..=0;
+    "istrue", "istrue(object) -> bool", IwIsTrue, RETURN_VALUE, 1..=1;
+    "flat_args", "flat_args(array, count) -> bool", T10FlatArgs, RETURN_VALUE, 2..=2;
+    "waittillframeend", "waittillframeend()", WaitTillFrameEnd, 0, 0..=0;
+    "profilestart", "profilestart()", ProfileStart, 0, 0..=0;
+    "profilestop", "profilestop()", ProfileStop, 0, 0..=0;
+};
+
+pub static MW4: Vm = Vm {
+    name: "mw4",
+    magic: 0xa0d4353471c,
+    ir: ir::Vm::Iw10(0x1c),
+    table: opcode::mw4,
+    funcs: IW10_FUNCS,
+    defines: &["_SUPPORTS_GCSC", "_IW10", "_PC", "_GSC"],
+    ..BO7
+};
+
+pub static MW4_1B: Vm = Vm {
+    name: "mw4_1b",
+    magic: 0xa0d4353471b,
+    ir: ir::Vm::Iw10(0x1b),
+    table: opcode::mw4_1b,
+    ..MW4
+};
+
+pub static MW4_1A: Vm = Vm {
+    name: "mw4_1a",
+    magic: BO7.magic,
+    ir: ir::Vm::Iw10(0x1a),
+    table: opcode::mw4_1a,
+    defines: &["_SUPPORTS_GCSC", "_T11", "_MODERN_WARFARE_4", "_GSC"],
+    ..MW4
+};
+
 pub fn of_bytes(bytes: &[u8]) -> Option<&'static Vm> {
     let magic = u64_at(bytes, 0)?;
-    if let Some(vm) = [&MWIII, &MWIII_SP, &BO7].into_iter().find(|vm| vm.magic == magic) {
-        return Some(vm);
+    if let Some(vm) = [&MWIII, &MWIII_SP, &BO7, &MW4, &MW4_1B].into_iter().find(|vm| vm.magic == magic) {
+        let opens = |vm: &Vm, byte: u8| matches!(vm.table().op(byte), Some(Op::CheckClearParams | Op::SafeCreateLocalVariables));
+
+        return match first_function(bytes).and_then(<[u8]>::first) {
+            Some(&byte) if magic == MW4_1A.magic && opens(&MW4_1A, byte) && !opens(&BO7, byte) => Some(&MW4_1A),
+            _ => Some(vm),
+        };
     }
 
     if magic != BO6.magic {
@@ -414,7 +458,7 @@ mod tests {
 
     #[test]
     fn export_flags_go_back_as_they_came() {
-        for vm in [&MWIII, &MWIII_SP, &BO6, &BO7] {
+        for vm in [&MWIII, &MWIII_SP, &BO6, &BO7, &MW4] {
             for flags in [0, AUTOEXEC, PRIVATE, VE, AUTOEXEC | PRIVATE, CLASS_VTABLE] {
                 assert_eq!(vm.export_flags_back(vm.export_flags(flags)), flags, "{} {flags:#x}", vm.name);
             }

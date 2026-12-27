@@ -427,7 +427,7 @@ fn nesting_costs_what_it_holds() {
     };
 
     let started = Instant::now();
-    for game in [Game::Jup, Game::JupSp, Game::Bo6, Game::Bo7] {
+    for game in [Game::Jup, Game::JupSp, Game::Bo6, Game::Bo7, Game::Mw4, Game::Mw4_1b, Game::Mw4_1a] {
         for (open, inner, close) in [
             ("[", "a", "]"),
             ("[[ ", "a", " ]]()"),
@@ -524,7 +524,16 @@ fn the_campaign_takes_what_its_own_scripts_have() {
 #[test]
 fn a_name_that_starts_like_a_hash_is_a_name() {
     let source = "f(a)\n{\n    self.script_noteworthy = a;\n    level.var_0 = script_delay(self.script_delay);\n}\n";
-    for game in [Game::Jup, Game::JupSp, Game::Bo6, Game::Bo6V1, Game::Bo7] {
+    for game in [
+        Game::Jup,
+        Game::JupSp,
+        Game::Bo6,
+        Game::Bo6V1,
+        Game::Bo7,
+        Game::Mw4,
+        Game::Mw4_1b,
+        Game::Mw4_1a,
+    ] {
         let made = compile(source, "x.gsc", game, &read).unwrap();
         for name in ["script_noteworthy", "script_delay"] {
             let hash = hash_in(game, "field", name).unwrap().to_le_bytes();
@@ -543,9 +552,23 @@ fn a_name_that_starts_like_a_hash_is_a_name() {
 #[test]
 fn a_builtin_is_called_past_a_function_of_its_name() {
     let source = "iprintln(text) {}\nwaittillmatch(a) {}\nf(a)\n{\n    iprintln(1);\n    builtin::iprintln(1);\n    self builtin::iprintln(1);\n    self builtin::iprintlnbold(1);\n    x = &iprintln;\n    x = &builtin::iprintln;\n    x = &builtin method::iprintln;\n    x = &delete;\n    x = &builtin function::delete;\n    self builtin::waittillmatch(a, x);\n    a = randomint(1) + builtin::randomint(1);\n    self builtin [[ x ]](a);\n}\n";
-    for game in [Game::Jup, Game::JupSp, Game::Bo6, Game::Bo6V1, Game::Bo7] {
-        let made = compile(source, "x.gsc", game, &read).unwrap();
-        let text = knowing(game, source).decompile(&made).unwrap();
+    for game in [
+        Game::Jup,
+        Game::JupSp,
+        Game::Bo6,
+        Game::Bo6V1,
+        Game::Bo7,
+        Game::Mw4,
+        Game::Mw4_1b,
+        Game::Mw4_1a,
+    ] {
+        let pointer = "    self builtin [[ x ]](a);\n";
+        let points = !matches!(game, Game::Mw4 | Game::Mw4_1b);
+        let kept = if points { source.to_owned() } else { source.replace(pointer, "") };
+        assert_eq!(compile(source, "x.gsc", game, &read).is_ok(), points, "{game:?}");
+
+        let made = compile(&kept, "x.gsc", game, &read).unwrap();
+        let text = knowing(game, &kept).decompile(&made).unwrap();
         let mut from = 0;
         for line in [
             "    iprintln( 1 );",
@@ -560,7 +583,10 @@ fn a_builtin_is_called_past_a_function_of_its_name() {
             "    self builtin::waittillmatch( a, x );",
             "    a = randomint( 1 ) + randomint( 1 );",
             "    self builtin [[ x ]]( a );",
-        ] {
+        ]
+        .into_iter()
+        .take(if points { 12 } else { 11 })
+        {
             let at = text[from..].find(line);
             from += at.unwrap_or_else(|| panic!("{game:?}: no {line:?} after byte {from} in\n{text}"));
         }

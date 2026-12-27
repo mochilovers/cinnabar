@@ -1506,6 +1506,7 @@ mod tests {
             ("corpus_bo6", Game::Bo6),
             ("corpus_bo6", Game::Bo6V1),
             ("corpus_bo6", Game::Bo7),
+            ("corpus_bo6", Game::Mw4),
         ] {
             let corpus = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests").join(folder);
             let read = |file: &str| std::fs::read_to_string(corpus.join(file)).ok();

@@ -146,12 +146,12 @@ pub fn hash(kind: &str, text: &str) -> Option<u64> {
 }
 
 pub fn hash_in(game: Game, kind: &str, text: &str) -> Option<u64> {
-    let black_ops = matches!(game, Game::Bo6 | Game::Bo6V1 | Game::Bo7);
+    let secure = matches!(game, Game::Bo6 | Game::Bo6V1 | Game::Bo7 | Game::Mw4 | Game::Mw4_1b | Game::Mw4_1a);
 
     Some(match kind {
-        "script" if black_ops => Way::T10.hash(text),
+        "script" if secure => Way::T10.hash(text),
         "script" => Way::Jup.hash(text),
-        "field" if black_ops => hash::t10_field(text),
+        "field" if secure => hash::t10_field(text),
         "field" => hash::field(text),
         "path" => hash::path(text),
         "dvar" => Way::Dvar.hash(text),
@@ -454,7 +454,16 @@ mod tests {
 
     #[test]
     fn a_name_has_the_hash_a_script_compiles_to() {
-        for game in [Game::Jup, Game::JupSp, Game::Bo6, Game::Bo6V1, Game::Bo7] {
+        for game in [
+            Game::Jup,
+            Game::JupSp,
+            Game::Bo6,
+            Game::Bo6V1,
+            Game::Bo7,
+            Game::Mw4,
+            Game::Mw4_1b,
+            Game::Mw4_1a,
+        ] {
             for (kind, letter) in [("script", 's'), ("dvar", 'd'), ("asset", 'a')] {
                 for name in [
                     "scripts/MP/Demo",

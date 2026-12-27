@@ -11,6 +11,7 @@ DATA = pathlib.Path(__file__).resolve().parent.parent / "data"
 KINDS = (("func", 3), ("meth", 4), ("token", 4))
 
 PAIR = re.compile(r'\{\s*(0x[0-9A-Fa-f]+)\s*,\s*"([^"]*)"\s*\}')
+CRYPT = re.compile(r"\{\s*crypt::(\w+)\s*,\s*(-?\d+)\s*\}")
 CODE = re.compile(r'\{\s*(0x[0-9A-Fa-f]+)\s*,\s*opcode::(\w+)\s*\}')
 
 
@@ -147,6 +148,17 @@ def settled(rows):
     return [(name, num - (0x8738 < num < 0x8789)) for name, num in kept] + list(LOST.items())
 
 
+def crypt(gsc):
+    routines, turns = live(gsc / "iw8_crypt.cpp").split("crypt_rots\n", 1)
+    turns = "".join(re.findall(r"\d", turns))
+    lines = [f"# {written(' --names')}iw8_crypt.cpp"]
+    for way, value in CRYPT.findall(routines):
+        row = int(value) * 254
+        lines.append({"none": way, "rot": f"{way} {turns[row:row + 254]}"}.get(way, f"{way} {value}"))
+    save("iw8_crypt.txt", lines)
+    print(f"iw8_crypt.txt: {len(lines) - 1}")
+
+
 def warfare(gsc):
     note = written(" --names")
     for kind, width in KINDS:
@@ -168,6 +180,7 @@ def main():
         gsc = engine(sys.argv[2])
         vanguard(gsc)
         warfare(gsc)
+        crypt(gsc)
         return
     if sys.argv[1] == "--old":
         old(engine(sys.argv[2]))

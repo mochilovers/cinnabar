@@ -48,6 +48,9 @@ constexpr cinnabar::game acts_games[] = {
     cinnabar::game::bo6,
     cinnabar::game::bo6_v1,
     cinnabar::game::bo7,
+    cinnabar::game::mw4,
+    cinnabar::game::mw4_1b,
+    cinnabar::game::mw4_1a,
 };
 
 std::vector<std::uint8_t> whole(const std::string& path)

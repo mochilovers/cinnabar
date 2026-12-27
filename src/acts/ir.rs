@@ -10,6 +10,7 @@ pub enum Vm {
     Jup(u8),
     T10,
     T11,
+    Iw10(u8),
     T7,
     T8(u8),
     T9(u8),
@@ -21,6 +22,7 @@ impl Vm {
             Vm::Jup(rev) => format!("jup {rev:x}"),
             Vm::T10 => "t10 14".into(),
             Vm::T11 => "t11 1a".into(),
+            Vm::Iw10(rev) => format!("iw10 {rev:x}"),
             Vm::T7 => "t7 1b".into(),
             Vm::T8(rev) => format!("t8 {rev:x}"),
             Vm::T9(rev) => format!("t9 {rev:x}"),
@@ -32,21 +34,21 @@ impl Vm {
     }
 
     pub fn foreach_calls(self) -> bool {
-        matches!(self, Vm::Jup(_) | Vm::T10 | Vm::T11)
+        self.iw()
     }
 
     pub fn waittill_returns(self) -> bool {
-        self == Vm::T11
+        matches!(self, Vm::T11 | Vm::Iw10(_))
     }
 
     pub fn iw(self) -> bool {
-        matches!(self, Vm::Jup(_) | Vm::T10 | Vm::T11)
+        matches!(self, Vm::Jup(_) | Vm::T10 | Vm::T11 | Vm::Iw10(_))
     }
 
     pub fn field_way(self) -> Way {
         match self {
             Vm::Jup(_) => Way::Jup,
-            Vm::T10 | Vm::T11 => Way::T10,
+            Vm::T10 | Vm::T11 | Vm::Iw10(_) => Way::T10,
             Vm::T7 => Way::T7,
             Vm::T8(_) | Vm::T9(_) => Way::T8,
         }
@@ -62,7 +64,7 @@ impl Vm {
     pub fn hash_ways(self, prefix: &str) -> &'static [(&'static str, Way)] {
         match (self, prefix) {
             (Vm::Jup(_), "#") => &[("#", Way::Hash64A), ("s", Way::Jup), ("#", Way::Hash64)],
-            (Vm::T10 | Vm::T11, "#") => &[("#", Way::Hash64A)],
+            (Vm::T10 | Vm::T11 | Vm::Iw10(_), "#") => &[("#", Way::Hash64A)],
             (Vm::T7, "#") => &[("#", Way::T7)],
             (_, "#") => &[("#", Way::Hash64)],
             (_, "@") => &[("@", Way::Dvar)],

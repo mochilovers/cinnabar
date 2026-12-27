@@ -7,6 +7,7 @@
 - Gives any name's id and any id's name for every game, and takes names for the hashed ones, which a decompile then shows
 - Adds the names of mwiii's & black ops 6 and 7's builtins to the workspace
 - Adds `mwiii_sp`, mwiii's campaign, which has a vm of its own
+- Adds modern warfare 4: `mw4`, and `mw4_1b` & `mw4_1a` for the versions before it. Its beta is `bo7`
 - Adds `case #text"...":`, a text by itself or by its hash, which compiles to a switch like the game's own, for mwiii & black ops 6 and 7
 - Decompiles an mwiii script with its path as `#file`, so it keeps it under any name
 - Names an mwiii script by its file's path from `--root` where there is no `--name`
@@ -58,6 +59,9 @@
 - Fixes every `switch` compiled for iw9 jumping to the wrong place in the game
 - Fixes four of vanguard's own scripts not decompiling, because the highest id was one short
 - Fixes a script's own function named like a builtin decompiling to source that doesn't compile, so all 3,100 of mw2019's own scripts compile again
+- Shows mw2019's encrypted strings as their text in a decompile & a listing, like gsc-tool
+- Fixes the strings of a cold war script compiled by acts decompiling to `_encstr_8B..`
+- Sets a local with one opcode for black ops 7, like the game's own scripts & acts
 - Fixes scripts with an encrypted script path decompiling to source that doesn't compile, for iw8 & vanguard
 - Fixes the workspace offering other builtins from one run to the next where many fit what is typed
 - Fixes `one( [[ f ]]( 1, 2, 3 ) )` being reported as three arguments for `one`

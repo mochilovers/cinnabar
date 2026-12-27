@@ -26,7 +26,8 @@ uses the mwiii decompiler.
   script, in all 168,966 calls of black ops 4's dump that take any. acts reads that byte, so it needs a script dumped
   from the running game.
 - Black ops 4 and cold war encrypt their strings. cinnabar doesn't decrypt them (acts' `decryptutils` is not ported)
-  and shows their bytes, like `"_encstr_8513A74299"`, the way `iw::disassembler` does.
+  and shows their bytes, like `"_encstr_8513A74299"`, the way `iw::disassembler` does. A plain string that acts compiled
+  for cold war has a header of three bytes, `8b`, its length and one, and `00`, which is left out.
 - Hashes are written the way acts writes them, or with the names a context [learned](api.md#names). No name list is
   shipped. A hash here has 32 bits, so give it names of these games alone: another game's can fit by chance.
 - Dev string text is stored in the script's debug file. Without one, you get `"<dev string:x1a2b>"`.

@@ -160,7 +160,12 @@ hand it stays an error in a release build, `unknown variable`, as in acts, becau
 developer block inside another stays one too: the preprocessor drops everything up to the first `#/`, and the second
 `#/` is left over.
 
-An encrypted string of the game stands as `"_encstr_<hex>"`, its bytes in hex, and compiles back to those bytes.
+An encrypted string of the game stands as `"_encstr_<hex>"`, its bytes in hex, and compiles back to those bytes. Those
+of iw8 are decrypted, as gsc-tool's `main` does it, so they stand as their text and compile to a plain string, not to
+the game's bytes. One stays in hex where no routine fits it, where its text could not be compiled again, or where it is
+the name of a function, a field, an animation or a script and the text is no such name. iw8_120 and s4 keep the hex,
+since nothing here says their routines are the same.
+
 A byte that is no utf-8 keeps its value in the files the command line writes, so a decompile saved to a file compiles to
 the same strings.
 

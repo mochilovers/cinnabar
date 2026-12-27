@@ -485,7 +485,16 @@ keeps_its_keys()
 
 #[test]
 fn blocks_read_back_as_they_were_written() {
-    for game in [Game::Jup, Game::JupSp, Game::Bo6, Game::Bo6V1, Game::Bo7] {
+    for game in [
+        Game::Jup,
+        Game::JupSp,
+        Game::Bo6,
+        Game::Bo6V1,
+        Game::Bo7,
+        Game::Mw4,
+        Game::Mw4_1b,
+        Game::Mw4_1a,
+    ] {
         let (a, b, text) = round(BLOCKS, "custom_scripts/blocks.gsc", game, Build::Dev).unwrap_or_else(|e| panic!("{game:?}: {e}"));
         assert!(a == b, "{game:?}: {}\n{text}", first_difference(&a, &b));
 
@@ -580,7 +589,7 @@ fn a_damaged_gscc_decompiles_in_words_or_not_at_all_and_soon() {
 #[test]
 fn a_damaged_unpack_never_panics() {
     let source = "main()\n{\n    [a, b] = f();\n    if (a)\n    {\n        [c, d] = f();\n    }\n}\n";
-    for game in [Game::Jup, Game::JupSp, Game::Bo6, Game::Bo7] {
+    for game in [Game::Jup, Game::JupSp, Game::Bo6, Game::Bo7, Game::Mw4, Game::Mw4_1b, Game::Mw4_1a] {
         let first = compile_build(source, "custom_scripts/damaged.gsc", game, Build::Dev, &read).unwrap();
         for at in 0..first.bytecode.len() {
             for value in 0..32 {

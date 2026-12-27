@@ -262,10 +262,25 @@ fn layout(bytes: &[u8]) -> Result<Layout, String> {
     })
 }
 
-fn text(r: Reader, at: usize, encrypted: bool) -> Result<Text, String> {
-    let bytes: Rc<[u8]> = r.cstr(at)?.into();
+// GSCOBJHandler::SkipStringHeader
+fn headed<'a>(r: Reader<'a>, at: usize, head: &[u8]) -> Option<&'a [u8]> {
+    let [0x8B, size] = *head else { return None };
+    let text = r.cstr(at + 3).ok()?;
 
-    Ok(match encrypted && encoding::encrypted(&bytes) {
+    (text.len() as u8).wrapping_add(1).eq(&size).then_some(text)
+}
+
+fn text(r: Reader, at: usize, l: &Layout) -> Result<Text, String> {
+    let found = r.cstr(at)?;
+    if matches!(l.vm, Vm::T9(_))
+        && let Some(text) = headed(r, at, found)
+    {
+        return Ok(Text::Plain(text.into()));
+    }
+
+    let bytes: Rc<[u8]> = found.into();
+
+    Ok(match l.encrypted && encoding::encrypted(&bytes) {
         true => Text::Encrypted(bytes),
         false => Text::Plain(bytes),
     })
@@ -306,7 +321,7 @@ fn links(r: Reader, l: &Layout, debug: Option<&gdb::Gdb>) -> Result<Links, Strin
         let n = r.u8(at + 4)? as usize;
         let t = match s {
             0 => Text::Plain((*b"<invalid>").into()),
-            s => text(r, s, l.encrypted)?,
+            s => text(r, s, l)?,
         };
 
         for j in 0..n {

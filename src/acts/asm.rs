@@ -519,7 +519,8 @@ impl<'a> Ctx<'a> {
                 | GetUIntPtr
                 | GetNegByte
                 | GetNegUnsignedShort
-                | GetNegUnsignedInteger,
+                | GetNegUnsignedInteger
+                | NegUnsignedLongInteger,
                 Arg::Int(v),
             ) => self.push(Node::Int { value: *v, boolish: true }),
             (GetByte | GetShort | GetInteger | GetUnsignedInteger | GetUnsignedShort | IwGetAnimationTree, Arg::AnimTree(tree)) => {

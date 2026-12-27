@@ -402,6 +402,10 @@ fn returning_switch(a: &mut Asm, on: u8, wide: bool) {
 type Fields<'a> = (&'a [(usize, usize)], &'a [(usize, u16)]);
 
 pub(crate) fn t8_or_t9(rev: u8) -> Vec<u8> {
+    t8_or_t9_with(rev, SECRET)
+}
+
+fn t8_or_t9_with(rev: u8, secret: &[u8]) -> Vec<u8> {
     let t9 = rev == 0x38;
     let header = match rev {
         0x31 => 0x50,
@@ -426,7 +430,7 @@ pub(crate) fn t8_or_t9(rev: u8) -> Vec<u8> {
         _ => (a.put(&0xfeed_face_0bad_c0deu64.to_le_bytes()), 0),
     };
 
-    let secret = a.cstr(SECRET);
+    let secret = a.cstr(secret);
     a.align(8);
     let cseg = a.bytes.len();
     let p = body(&mut a, false, rev >= 0x34);
@@ -724,6 +728,20 @@ fn cold_war_reads_both_its_vms_with_their_own_flags() {
             assert!(text.contains(want), "{rev:#x}: no {want:?} in\n{text}");
         }
     }
+}
+
+#[test]
+fn a_string_acts_wrote_for_cold_war_is_read_past_its_header() {
+    for rev in [0x37, 0x38] {
+        let text = decompile(&t8_or_t9_with(rev, b"\x8b\x0c\0plain words")).unwrap();
+        assert!(text.contains("var_33334444 = \"plain words\";"), "{rev:#x}: {text}");
+
+        let text = decompile(&t8_or_t9_with(rev, b"\x8b\x0d\0plain words")).unwrap();
+        assert!(text.contains("\"_encstr_8B0D\""), "{rev:#x}: {text}");
+    }
+
+    let text = decompile(&t8_or_t9_with(0x36, b"\x8b\x0c\0plain words")).unwrap();
+    assert!(text.contains("\"_encstr_8B0C\""), "{text}");
 }
 
 #[test]

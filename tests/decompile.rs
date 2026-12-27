@@ -669,11 +669,44 @@ fn an_animation_whose_tree_is_an_encrypted_nothing_keeps_the_tree_before_it() {
     for game in [Game::Iw8, Game::Iw8_120, Game::S4] {
         let own = build(&format!("{tree}{first}{nothing}{second}"), "t.gsc", game, Build::Prod).unwrap();
         let text = decompile(&own, game).unwrap();
-        assert!(text.contains(tree) && !text.contains(nothing), "{game:?}\n{text}");
+        let shown = match game {
+            Game::Iw8 => text.lines().find(|line| line.starts_with("#using_animtree")).unwrap(),
+            _ => tree.trim_end(),
+        };
+
+        assert!(text.contains(shown) && !text.contains(nothing), "{game:?}\n{text}");
+        assert_eq!(text.matches("#using_animtree").count(), 1, "{game:?}\n{text}");
+        assert_eq!(shown.contains("_encstr_"), game != Game::Iw8, "{shown}");
 
         let again = build(&text, "t.gsc", game, Build::Prod).unwrap();
-        let plain = build(&format!("{tree}{first}{second}"), "t.gsc", game, Build::Prod).unwrap();
+        let plain = build(&format!("{shown}\n{first}{second}"), "t.gsc", game, Build::Prod).unwrap();
         assert_eq!((again.bytecode, again.stack), (plain.bytecode, plain.stack), "{game:?}");
+    }
+}
+
+#[test]
+fn an_encrypted_string_of_mw2019_is_shown_as_its_text() {
+    let source = "main()\n{\n    a = \"_encstr_9A870CBAB0B0189E98DB118B91AB\";\n    b = \"_encstr_90870CBAB0B0\";\n    switch (a)\n    {\n        case \"_encstr_B2980B28E72ED6E96274942B0B\":\n            a._encstr_8AE90BB5B4DCEB1B95E69DD1D0 = b;\n    }\n}\n";
+    let own = build(source, "t.gsc", Game::Iw8, Build::Prod).unwrap();
+    let text = decompile(&own, Game::Iw8).unwrap();
+    for want in [
+        "\"arrival_yaw\"",
+        "\"_encstr_90870CBAB0B0\"",
+        "case \"min_height\":",
+        ".min_length =",
+    ] {
+        assert!(text.contains(want), "no {want} in\n{text}");
+    }
+
+    assert!(disassemble(&own, Game::Iw8).contains("\"arrival_yaw\""));
+
+    round_trip(&text, "t.gsc", Game::Iw8, Build::Prod).unwrap();
+    for game in [Game::Iw8_120, Game::S4] {
+        let own = build(source, "t.gsc", game, Build::Prod).unwrap();
+        assert!(
+            decompile(&own, game).unwrap().contains("\"_encstr_9A870CBAB0B0189E98DB118B91AB\""),
+            "{game:?}"
+        );
     }
 }
 

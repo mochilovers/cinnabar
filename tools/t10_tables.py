@@ -9,6 +9,9 @@ USAGE = "usage: python3 tools/t10_tables.py <atian-cod-tools checkout>"
 VMS = [
     (f"{FOLDER}/gsc_opcodes_t10_14.hpp", "VMI_T10_14", "bo6", {"BO6": "t10_bo6_code.txt", "BO6_V1": "t10_bo6v1_code.txt"}),
     (f"{FOLDER}/gsc_opcodes_sat_1a.hpp", "VMI_SAT_1A", "bo7", {"BO7": "t11_bo7_code.txt"}),
+    (f"{FOLDER}/gsc_opcodes_iw10_1a.hpp", "VMI_SAT_1A", "mw4_1a", {"MW4": "iw10_1a_code.txt"}),
+    (f"{FOLDER}/gsc_opcodes_iw10_1b.hpp", "VMI_IW10_1B", "mw4_1b", {"PC": "iw10_1b_code.txt"}),
+    (f"{FOLDER}/gsc_opcodes_iw10_1c.hpp", "VMI_IW10_1C", "mw4", {"PC": "iw10_code.txt"}),
 ]
 EXTRA = {
     "BO6": [("IW_GetAnim", 0x4C)],

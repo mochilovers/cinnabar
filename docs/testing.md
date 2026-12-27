@@ -136,6 +136,9 @@ way](mwiii.md#where-it-differs-from-acts). The black ops 6 tests keep acts' outp
   the same bytes as the `.gscc` acts wrote for black ops 7, and its decompile compiled back to them; one script with
   `-D` defines; what acts refuses (`!==`, a path call, `waittill` as a value or with no caller, `endon` with no event)
   refused; the opcodes acts has no name for compiled and read back as they were written.
+- `tests/mw4.rs`: the same scripts as `tests/bo7.rs` and one of `tests/corpus_mw4`, a number at each size, for the
+  three versions of modern warfare 4, each the same bytes as acts' `.gscc` in `tests/corpus_mw4` and its decompile compiled
+  back to them; what its maps lack refused; each version told by its names and its magic.
 - `tests/jup.rs` holds `tests/corpus_jup_sp`, a script for mwiii's campaign, to the `.gscc` acts wrote beside it, with
   the file namespace, the place of a thread call's param count and the checksums as the game has them.
 - `tests/mwiii.rs` holds what the game's own scripts have and acts' output has not: a thread call's param count behind
@@ -147,8 +150,10 @@ way](mwiii.md#where-it-differs-from-acts). The black ops 6 tests keep acts' outp
 
 To make a fixture again, compile with acts beside the script:
 `acts gscc -g bo6 -p <bo6 or bo6_v1> --name custom_scripts/<file> -o <name>.<map> <file>`. For black ops 7 use an acts
-without the local set fold ([why](mwiii.md#black-ops-7)):
-`acts gscc -g bo7 -p bo7 --name custom_scripts/<file> -o <name>.bo7 <file>`. For the campaign it is
+with the [local set fold](mwiii.md#the-local-set-fold), `18fb00a7` or later:
+`acts gscc -g bo7 -p bo7 --name custom_scripts/<file> -o <name>.bo7 <file>`. For modern warfare 4 it is
+`acts gscc -g <mw4 or mw4_1b> --name custom_scripts/<file> -o <name>.<mw4 or mw4_1b> <file>`, and `-g bo7 -p mw4` for
+`mw4_1a`, with acts at `e2ce4559` or later, again until the opcodes acts picks at random are cinnabar's. For the campaign it is
 `acts gscc -g mwiiia --name custom_scripts/<file> -o <name>.mwiii_sp <file>`, again until each opcode acts picks at
 random is [cinnabar's](mwiii.md#where-it-differs-from-acts).
 

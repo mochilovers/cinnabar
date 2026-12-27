@@ -9,7 +9,7 @@ use clap::error::ErrorKind;
 use clap::{Args as _, Command, FromArgMatches as _};
 use walkdir::WalkDir;
 
-const GAMES: &str = "iw5 iw6 iw7 iw8 iw8_120 iw9 s1 s2 s4 h1 h2 mwiii mwiii_sp bo6 bo6_v1 bo7";
+const GAMES: &str = "iw5 iw6 iw7 iw8 iw8_120 iw9 s1 s2 s4 h1 h2 mwiii mwiii_sp bo6 bo6_v1 bo7 mw4 mw4_1b mw4_1a";
 
 const COMMANDS: [(&str, &str, &str); 5] = [
     (
@@ -53,7 +53,7 @@ struct Args {
     asm: bool,
     #[arg(short = 'D', value_name = "NAME[=TEXT]", value_parser = define, help = "a define, one a flag")]
     defines: Vec<String>,
-    #[arg(short, long, allow_hyphen_values = true, requires = "game", help = "bo6, bo6_v1, bo7 or pc")]
+    #[arg(short, long, allow_hyphen_values = true, requires = "game", help = "bo6, bo6_v1, bo7, mw4 or pc")]
     platform: Option<String>,
 }
 
@@ -106,7 +106,8 @@ fn on_platform(game: Game, platform: &str) -> Result<Game, String> {
     match (game, platform.to_lowercase().as_str()) {
         (Game::Bo6 | Game::Bo6V1, "bo6") => Ok(Game::Bo6),
         (Game::Bo6 | Game::Bo6V1, "bo6_v1") => Ok(Game::Bo6V1),
-        (Game::Bo7, "bo7") => Ok(Game::Bo7),
+        (Game::Bo7 | Game::Mw4_1a, "bo7") => Ok(Game::Bo7),
+        (Game::Bo7 | Game::Mw4_1a, "mw4") => Ok(Game::Mw4_1a),
         (game, "pc") => Ok(game),
         _ => Err(format!("unknown platform '{platform}' for {}", game.name())),
     }

@@ -44,6 +44,9 @@ enum class game : std::uint32_t
     bo6 = CINNABAR_BO6,
     bo6_v1 = CINNABAR_BO6_V1,
     bo7 = CINNABAR_BO7,
+    mw4 = CINNABAR_MW4,
+    mw4_1b = CINNABAR_MW4_1B,
+    mw4_1a = CINNABAR_MW4_1A,
 };
 
 enum class kind : std::uint32_t

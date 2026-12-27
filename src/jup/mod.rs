@@ -30,6 +30,9 @@ pub static JUP_SP: Jup = Jup { vm: &vm::MWIII_SP };
 pub static BO6: Jup = Jup { vm: &vm::BO6 };
 pub static BO6_V1: Jup = Jup { vm: &vm::BO6_V1 };
 pub static BO7: Jup = Jup { vm: &vm::BO7 };
+pub static MW4: Jup = Jup { vm: &vm::MW4 };
+pub static MW4_1B: Jup = Jup { vm: &vm::MW4_1B };
+pub static MW4_1A: Jup = Jup { vm: &vm::MW4_1A };
 
 fn mistake(s: Said) -> Mistake {
     Mistake {

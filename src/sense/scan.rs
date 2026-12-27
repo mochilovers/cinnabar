@@ -556,6 +556,7 @@ fn defined_for(name: &str, game: &str) -> bool {
     let game = match game.to_ascii_lowercase().as_str() {
         "iw8_120" => "iw8",
         "jup_sp" => "jup",
+        "mw4_1b" | "mw4_1a" => "mw4",
         _ => game,
     };
 
@@ -876,6 +877,7 @@ mod tests {
         assert_eq!(inactive(bo6, "bo6"), [(4, 4)]);
         assert_eq!(inactive(bo6, "bo6_v1"), [(4, 4)]);
         assert_eq!(inactive(bo6, "jup"), [(2, 2)]);
+        assert_eq!(inactive("#ifdef MW4\nf();\n#else\ng();\n#endif\n", "mw4_1b"), [(4, 4)]);
 
         let dev = dev_lines(text);
         assert_eq!(&dev[9..13], [true, true, true, false]);

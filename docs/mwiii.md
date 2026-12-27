@@ -1,4 +1,4 @@
-# Modern warfare iii, black ops 6 and black ops 7
+# Modern warfare iii, black ops 6, black ops 7 and modern warfare 4
 
 ## Contents
 
@@ -9,19 +9,20 @@
 - [Its campaign](#its-campaign)
 - [Black ops 6](#black-ops-6)
 - [Black ops 7](#black-ops-7)
+- [Modern warfare 4](#modern-warfare-4)
 - [The local set fold](#the-local-set-fold)
 - [acts' language](#acts-language)
 - [Where it differs from acts](#where-it-differs-from-acts)
 - [Checked against acts](#checked-against-acts)
 
-cinnabar compiles modern warfare iii, black ops 6 and black ops 7 scripts into the `.gscc` object that the gsc
+cinnabar compiles modern warfare iii, black ops 6, black ops 7 and modern warfare 4 scripts into the `.gscc` object that the gsc
 compiler in [atian-cod-tools](https://github.com/ate47/atian-cod-tools) (acts) by ate47 writes
 (`acts gscc <file> -g mwiii --name <name>`), in the form cengine runs. It is a port of acts' preprocessor, grammar,
 compiler and object writer.
 
 > [!IMPORTANT]
-> The output is compared with acts itself (atian-cod-tools at `b85fb92c`) with one patch, the
-> [local set fold](#the-local-set-fold). The black ops 6 tests keep acts' own `.gscc` next to each script
+> The output is compared with acts itself (atian-cod-tools at `b85fb92c`, whose compiler is still that of `main` at
+> `9add5fcc`, [last looked at](source.md#last-compared)). The black ops 6 tests keep acts' own `.gscc` next to each script
 > (`tests/corpus_bo6`, `tests/bo6.rs`). The mwiii tests keep cinnabar's bytes (`tests/golden_jup.txt`), which equal acts'
 > but for the random byte in `!` and where the game reads a file [another way than acts writes
 > it](#where-it-differs-from-acts) (see [testing](testing.md#mwiii)).
@@ -250,7 +251,6 @@ not in this table works like black ops 6:
 | `world.x` | `world` is a local like any other | the object `GetWorldObject` gives, unless a local has the name |
 | `profilestart()`, `profilestop()` | `ProfileStart`, `ProfileStop` | the same |
 | `waittillmatch` | taken for a builtin | `IW_WaitTillMatch`, as for mwiii |
-| local set | folded | not folded |
 | defines | `_T10`, `_BLACK_OPS_6` | `_T11`, `_BLACK_OPS_7` |
 
 acts' map has no name for ten of the opcodes the game's scripts use, and prints `InvalidOpCode(0x...)` for them.
@@ -272,21 +272,68 @@ acts' map for an older version of the game (`gsc_opcodes_sat_14.hpp`) has six of
 `IW_GetThread`. All 4680 scripts of a dump of 2026-10-17 decompile. What doesn't compile again is in
 [open issues](open.md#black-ops-7s-own-scripts).
 
-The [local set fold](#the-local-set-fold) is a patch to acts. Black ops 7 is tested against the stock acts build that
-kronos ships (dev-3.3.0), which doesn't have it. `folds_local_sets` in `src/jup/vm.rs` turns the fold on or off per vm.
+Black ops 7 has the [local set fold](#the-local-set-fold) since acts has it for every game. The game's own compiler
+writes nothing else: 237 of its scripts, one in sixteen of a dump, have 22,498 `SetLocalVariableCached` and not one
+local set through its ref (2026-12-27). cinnabar 0.4.6 left it out, as did acts dev-3.3.0, which kronos ships.
 
 > [!NOTE]
-> We don't know whether black ops 7's `SetVariableField` stores through a local's ref. Black ops 6's doesn't. Kronos'
-> own `zm_local_xp.gsc` sets locals without the fold. cinnabar's output has not been run in the game (2026-12-23).
+> cinnabar's output for black ops 7 has not been run in the game (2026-12-27).
+
+## Modern warfare 4
+
+The game has changed its vm since its beta. acts has a map for each, and so has cinnabar, written by
+`tools/t10_tables.py`:
+
+| game | acts' vm | magic | map |
+| --- | --- | --- | --- |
+| `mw4`, `iw10`, `modernwarfare7` | `VMI_IW10_1C` | `0xa0d4353471c` | `data/iw10_code.txt`, from `gsc_opcodes_iw10_1c.hpp` |
+| `mw4_1b`, `iw10_1b`, `modernwarfare7_1b` | `VMI_IW10_1B` | `0xa0d4353471b` | `data/iw10_1b_code.txt`, from `gsc_opcodes_iw10_1b.hpp` |
+| `mw4_1a`, `iw10_1a`, `modernwarfare7_1a`, or `bo7` with `-p mw4` | `VMI_SAT_1A` on `PLATFORM_MW4` | `0xa0d4353471a` | `data/iw10_1a_code.txt`, from `gsc_opcodes_iw10_1a.hpp` |
+| `bo7`, for the beta | `VMI_SAT_1A` on `PLATFORM_BO7` | `0xa0d4353471a` | `data/t11_bo7_code.txt` |
+
+The beta of 2026-08 has black ops 7's own map: each of the 22,534 functions in its 616 scripts opens with that map's
+`CheckClearParams` or `SafeCreateLocalVariables`. `mw4_1a` has the same magic with other opcodes, and its first
+function tells the two apart: a script is `mw4_1a` only where that opens with one of the two opcodes under its map and
+not under black ops 7's. acts asks for `-p` instead.
+
+All three have black ops 7's layout, hashes, checksum, `endon` and `waittill`. What differs:
+
+| part | black ops 7 | modern warfare 4 |
+| --- | --- | --- |
+| defines | `_T11`, `_BLACK_OPS_7` | `_IW10` and `_PC`, on `mw4_1a` `_T11` and `_MODERN_WARFARE_4` |
+| a number from -255 to 255 | `GetByte`, `GetNegByte` | the same on `mw4_1b` and `mw4_1a`. `mw4` has neither opcode, so these are `GetUnsignedShort` and `GetNegUnsignedShort` |
+| `NegUnsignedLongInteger` | none | on `mw4`. acts names it and neither writes nor reads it. cinnabar reads it, taking it for eight bytes that hold the number without its sign, as the shorter ones do, and writes such a number as `GetLongInteger`, like acts |
+| `^=`, `t"x"`, `( a, b )`, `getthread()`, `world.x` | on | refused, or an unknown variable: acts' maps lack the opcodes |
+| `builtin [[ f ]]()` | on | the same on `mw4_1a`, refused on `mw4` and `mw4_1b` |
+| `devop( n )` | byte `n` as it is | the same, as acts does. Black ops 7's `DevOp( 2 )` is no opcode the three maps name, so a script with it doesn't decompile again |
+| `waittillmatch` | `IW_WaitTillMatch` | taken for a builtin, as acts does. The maps have the opcode, but the second byte the game wants after it isn't known |
+
+`mw4` has two bytes each for `GetLongInteger`, `GetUnsignedInteger` and `GetNegUnsignedInteger`. acts picks one at
+random each time, and cinnabar always takes the first of its list. A script with a number past 65535 or below -65535
+therefore matches acts' bytes, and its checksum, only by chance.
+
+614 of the beta's 616 scripts decompile, and all 614 compile again (2026-12-27). The two others each have an opcode no
+map names, `0x7d` in `script_524e8e6beee6f64` and `0x8d` in `script_6166935e9348b0f0`. One script each is too little
+to tell what they are.
+
+Compiled for the later versions, 545 of the 614 are accepted by `mw4` and by `mw4_1b`, and 554 by `mw4_1a`. The others use
+an opcode the map lacks, mostly `IW_GetAnim`. What is accepted decompiles again, but for the one script with a
+`DevOp( 2 )`.
+
+No script of a later version was at hand. The opcodes acts has no name for, which black ops 7's own scripts settled, are
+still unknown in the other three maps, so some of the game's scripts may not decompile there.
+
+> [!NOTE]
+> cinnabar's output for modern warfare 4 has not been run in the game (2026-12-27).
 
 ## The local set fold
 
-The patched acts has `FunctionObject::FoldLocalVariableSets`, called from `OptimizeNodes` when the map has
+acts has `FunctionObject::FoldLocalVariableSets` since `18fb00a7`, called from `OptimizeNodes` when the map has
 `SetLocalVariableCached`. It merges a local's `EvalLocalVariableRefCached` and the following `SetVariableField` into one
 `SetLocalVariableCached`. Black ops 6's `SetVariableField` only stores through a field or array ref, so without the fold
 no local was ever set. A label between the two stops the merge, as acts' `HasRef` does.
 
-The jup map has this opcode too, so mwiii output changes the same way. `compiler::fold_local_sets` is the port. The
+The maps of mwiii, its campaign, black ops 7 and modern warfare 4 have this opcode too, so their output changes the same way. `compiler::fold_local_sets` is the port. The
 decompiler reads both forms, so default params, switch temporaries and `[a, b] = f()` work with or without the fold.
 
 ## acts' language
@@ -300,7 +347,7 @@ parser accepts the same language, including antlr's choices where the grammar is
   too; an `#insert` puts the file's text, preprocessed and on one line, in place of its own
   line, and keeps its defines; `_SUPPORTS_GCSC` and `_GSC` are defined, with `_JUP` and `_PC`
   for mwiii, `_T10` and `_BLACK_OPS_6` (or `_BLACK_OPS_6_(V1)`) for black ops 6, `_T11` and `_BLACK_OPS_7`
-  for black ops 7, as empty text;
+  for black ops 7, `_IW10` and `_PC` for modern warfare 4, as empty text;
   `-D` adds more, as acts' does (loaders often pass `-DBO6` for black ops 6, `-DBO7` for black ops 7);
 - `#static_assert(condition, "message");` fails the compile where the condition is a constant
   zero, and `constexpr(value)` is a constant's number, refused where the value is not one;
@@ -380,9 +427,10 @@ The campaign was checked against acts dev-3.4.0 (2026-12-26). The mwiii test scr
 differed only in the bytes acts picks at random, the crcs that follow from them and the flag of `self childthread`.
 `tests/corpus_jup_sp` keeps one of acts' files, from a run whose picks were cinnabar's.
 
-Black ops 7 was checked against kronos' acts (dev-3.3.0). The test scripts and kronos' 12 scripts (2026-12-23,
+Black ops 7 was checked against kronos' acts (dev-3.3.0), before the [fold](#the-local-set-fold). The test scripts and kronos' 12 scripts (2026-12-23,
 `-DBO7`) give the same bytes, and each decompile compiles back to them. That acts version is older and rejects
-`#static_assert`, which cinnabar accepts for every game.
+`#static_assert`, which cinnabar accepts for every game. The test scripts were made again with acts dev-3.4.0, which
+folds, and give the same bytes (2026-12-27).
 
 There may still be rare syntax, not covered by any test script, that antlr parses differently than cinnabar. A struct
 value used as a statement is one example.

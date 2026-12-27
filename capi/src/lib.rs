@@ -49,6 +49,9 @@ pub const CINNABAR_BO6_V1: Game = 13;
 pub const CINNABAR_BO7: Game = 14;
 pub const CINNABAR_IW8_120: Game = 15;
 pub const CINNABAR_JUP_SP: Game = 16;
+pub const CINNABAR_MW4: Game = 17;
+pub const CINNABAR_MW4_1B: Game = 18;
+pub const CINNABAR_MW4_1A: Game = 19;
 
 pub const CINNABAR_FUNCTION: Kind = 1;
 pub const CINNABAR_METHOD: Kind = 2;
@@ -65,7 +68,7 @@ pub const CINNABAR_TEXT: Kind = 12;
 
 type Row<T> = (u32, T, &'static str);
 
-const GAMES: [Row<cinnabar::Game>; 16] = [
+const GAMES: [Row<cinnabar::Game>; 19] = [
     (CINNABAR_IW5, cinnabar::Game::Iw5, "iw5\0"),
     (CINNABAR_IW6, cinnabar::Game::Iw6, "iw6\0"),
     (CINNABAR_IW7, cinnabar::Game::Iw7, "iw7\0"),
@@ -82,6 +85,9 @@ const GAMES: [Row<cinnabar::Game>; 16] = [
     (CINNABAR_BO7, cinnabar::Game::Bo7, "bo7\0"),
     (CINNABAR_IW8_120, cinnabar::Game::Iw8_120, "iw8_120\0"),
     (CINNABAR_JUP_SP, cinnabar::Game::JupSp, "jup_sp\0"),
+    (CINNABAR_MW4, cinnabar::Game::Mw4, "mw4\0"),
+    (CINNABAR_MW4_1B, cinnabar::Game::Mw4_1b, "mw4_1b\0"),
+    (CINNABAR_MW4_1A, cinnabar::Game::Mw4_1a, "mw4_1a\0"),
 ];
 
 const KINDS: [Row<cinnabar::Kind>; 12] = [

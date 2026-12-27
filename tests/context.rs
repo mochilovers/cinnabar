@@ -25,7 +25,16 @@ const IW: [Game; 11] = [
     Game::H2,
 ];
 
-const ACTS: [Game; 5] = [Game::Jup, Game::JupSp, Game::Bo6, Game::Bo6V1, Game::Bo7];
+const ACTS: [Game; 8] = [
+    Game::Jup,
+    Game::JupSp,
+    Game::Bo6,
+    Game::Bo6V1,
+    Game::Bo7,
+    Game::Mw4,
+    Game::Mw4_1b,
+    Game::Mw4_1a,
+];
 
 const CUSTOM: &str =
     "main()\n{\n    x = mymod_print(\"hello\", 1);\n    level.player mymod_heal(x);\n    f = ::mymod_print;\n    setdvar(\"x\", x);\n}\n";
@@ -821,6 +830,7 @@ fn learned_names_never_change_the_bytes() {
         (Game::Bo6, vec!["corpus_bo6", "corpus_jup"]),
         (Game::Bo6V1, vec!["corpus_bo6", "corpus_jup"]),
         (Game::Bo7, vec!["corpus_bo7", "corpus_bo6", "corpus_jup"]),
+        (Game::Mw4, vec!["corpus_bo7", "corpus_bo6", "corpus_jup"]),
     ] {
         let files: Vec<(String, String)> = dirs.iter().flat_map(|dir| folder(dir)).collect();
         let read = |name: &str| files.iter().find(|(file, _)| file == name).map(|(_, text)| text.clone()).into();
@@ -1168,7 +1178,7 @@ fn one_context_serves_many_threads() {
 #[test]
 fn a_small_stack_is_enough_for_the_deepest_script() {
     let shapes = ["if (a) N a = 1;", "x = (N a)N;", "x = a N;"];
-    for game in [Game::Iw5, Game::Iw8, Game::Iw9, Game::Jup, Game::Bo7] {
+    for game in [Game::Iw5, Game::Iw8, Game::Iw9, Game::Jup, Game::Bo7, Game::Mw4] {
         for (shape, open, close) in [(shapes[0], "if (a) ", ""), (shapes[1], "(a + ", ")"), (shapes[2], "+ a ", "")] {
             let word = opens(game);
             let source = format!(

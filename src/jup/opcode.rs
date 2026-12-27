@@ -40,6 +40,7 @@ impl Op {
             GetUnsignedInteger | GetNegUnsignedInteger | GetString | IwGetIString | IwGetTagHash => Operand::U32,
             GetFloat => Operand::F32,
             GetLongInteger
+            | NegUnsignedLongInteger
             | GetHash
             | IwGetDVarHash
             | IwGetResourceHash

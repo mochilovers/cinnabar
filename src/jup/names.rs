@@ -32,6 +32,9 @@ fn game(vm: &'static Vm) -> Game {
         (&jup::BO6, Game::Bo6),
         (&jup::BO6_V1, Game::Bo6V1),
         (&jup::BO7, Game::Bo7),
+        (&jup::MW4, Game::Mw4),
+        (&jup::MW4_1B, Game::Mw4_1b),
+        (&jup::MW4_1A, Game::Mw4_1a),
     ]
     .into_iter()
     .find(|(jup, _)| std::ptr::eq(jup.vm, vm))
@@ -99,6 +102,7 @@ pub fn tables(game: &str) -> Option<(&'static str, &'static str)> {
             include_str!("../../data/t11_bo7_func.txt"),
             include_str!("../../data/t11_bo7_meth.txt"),
         ),
+        "mw4" | "mw4_1b" | "mw4_1a" => (include_str!("../../data/iw10_func.txt"), include_str!("../../data/iw10_meth.txt")),
         _ => return None,
     })
 }
@@ -142,6 +146,7 @@ pub fn callable(ir: ir::Vm, name: &str) -> bool {
         ir::Vm::Jup(_) => &vm::MWIII,
         ir::Vm::T10 => &vm::BO6,
         ir::Vm::T11 => &vm::BO7,
+        ir::Vm::Iw10(_) => &vm::MW4,
         _ => return lexer::plain_word(name),
     };
 
@@ -305,7 +310,7 @@ mod tests {
 
     #[test]
     fn every_builtins_row_has_the_hash_of_its_name() {
-        for vm in [&vm::MWIII, &vm::BO6, &vm::BO7] {
+        for vm in [&vm::MWIII, &vm::BO6, &vm::BO7, &vm::MW4] {
             for (name, id) in [false, true].into_iter().flat_map(|method| rows(game(vm).name(), method)) {
                 assert_eq!(format!("{:#018x}", vm.field(name)), id, "{name}");
             }

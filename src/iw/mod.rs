@@ -1,5 +1,6 @@
 pub mod assembler;
 pub mod compiler;
+pub mod crypt;
 pub mod decompiler;
 pub mod disassembler;
 pub mod function;
