@@ -151,6 +151,9 @@ pub fn hash_in(game: Game, kind: &str, text: &str) -> Option<u64> {
     let secure = matches!(game, Game::Bo6 | Game::Bo6V1 | Game::Bo7 | Game::Mw4 | Game::Mw4_1b | Game::Mw4_1a);
 
     Some(match kind {
+        "script" if game == Game::T9 => hash::t89_scr(text.as_bytes()),
+        "field" if game == Game::T9 => hash::t9_field(text),
+        "path" if game == Game::T9 => hash::t9_path(text),
         "script" if secure => Way::T10.hash(text),
         "script" => Way::Jup.hash(text),
         "field" if secure => hash::t10_field(text),

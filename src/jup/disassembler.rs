@@ -196,7 +196,7 @@ pub fn decode(bytes: &[u8]) -> Result<Script, String> {
             file_ns: r.u64(e + 16)?,
             checksum: match vm.layout {
                 Layout::Jup => r.u64(e + crc_at)?,
-                Layout::T10 => r.u32(e + crc_at)? as u64,
+                Layout::T10 | Layout::T9 => r.u32(e + crc_at)? as u64,
             },
             address: r.u32(e + address_at)?,
             params: r.u8(e + params_at)?,
@@ -538,7 +538,7 @@ pub fn assembly(compiled: &Compiled, known: Heard) -> Result<Assembly, String> {
         Instruction {
             offset: inst.at as u32,
             size: 1 + inst.operand.len() as u32,
-            opcode: compiled.bytecode[inst.at],
+            opcode: compiled.bytecode[inst.at] as u16,
             name: inst.op.name(),
             line,
             col,

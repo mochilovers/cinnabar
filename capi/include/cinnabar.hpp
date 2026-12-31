@@ -47,6 +47,7 @@ enum class game : std::uint32_t
     mw4 = CINNABAR_MW4,
     mw4_1b = CINNABAR_MW4_1B,
     mw4_1a = CINNABAR_MW4_1A,
+    t9 = CINNABAR_T9,
 };
 
 enum class kind : std::uint32_t
@@ -493,9 +494,9 @@ public:
             return detail::view(it_->operands[at]);
         }
 
-        std::uint8_t opcode() const noexcept
+        std::uint16_t opcode() const noexcept
         {
-            return static_cast<std::uint8_t>(it_->opcode);
+            return static_cast<std::uint16_t>(it_->opcode);
         }
 
         std::uint32_t offset() const noexcept

@@ -14,7 +14,9 @@ use crate::acts::opcode::Map;
 use crate::acts::write::{self, Plan};
 use crate::bytes::Reader;
 use crate::encoding;
+use crate::jup;
 use crate::names::{Heard, Known};
+use crate::{Assembly, Compiled, Instruction, Routine};
 
 use code::{Code, Links};
 
@@ -332,11 +334,11 @@ fn links(r: Reader, l: &Layout, debug: Option<&gdb::Gdb>) -> Result<Links, Strin
     }
 
     let mut at = l.dev.at;
-    for _ in 0..l.dev.count {
+    for i in 0..l.dev.count {
         let s = r.off(at)?;
         let n = r.u8(at + 4)? as usize;
         let t = Text::Dev(match s {
-            0 => (*b"<dev string>").into(),
+            0 => format!("<dev string:{i}>").into_bytes().into(),
             s => match debug.and_then(|g| g.text(s)) {
                 Some(text) => text.into(),
                 None => format!("<dev string:x{s:x}>").into_bytes().into(),
@@ -499,6 +501,50 @@ fn name_shown(name: &Name, names: &Names) -> impl fmt::Display {
     })
 }
 
+fn operands(arg: &Arg, names: &Names) -> Vec<String> {
+    let var = |v: u64| names.shown("var", v).to_string();
+    let called = |ns: u64, name: u64| format!("{}::{}", names.shown("namespace", ns), names.shown("function", name));
+
+    match arg {
+        Arg::None => Vec::new(),
+        Arg::Int(v) => vec![v.to_string()],
+        Arg::Float(v) => vec![v.to_string()],
+        Arg::Vector(v) => vec![format!("({}, {}, {})", v[0], v[1], v[2])],
+        Arg::Floats(v) => {
+            let parts: Vec<String> = v.iter().map(f32::to_string).collect();
+
+            vec![format!("({})", parts.join(", "))]
+        }
+        Arg::Hash(h) => vec![format!("{h:#x}")],
+        Arg::Var(v) => vec![v.to_string()],
+        Arg::Vars(a, b) => vec![a.to_string(), b.to_string()],
+        Arg::Vars3(a, b, c) => vec![a.to_string(), b.to_string(), c.to_string()],
+        Arg::VarField(v, f) => vec![v.to_string(), var(*f)],
+        Arg::GlobalField(g, f) => vec![format!("{}.{}", var(*g), var(*f))],
+        Arg::Str(t) => vec![shown(t).to_string()],
+        Arg::AnimTree(t) => vec![format!("#animtree {}", shown(t))],
+        Arg::Anim(t, a) => vec![format!("%{}::{}", shown(t), shown(a))],
+        Arg::Jump(t) => vec![format!("{t:06x}")],
+        Arg::Call(c) => c
+            .params
+            .map(|p| format!("params {p}"))
+            .into_iter()
+            .chain([called(c.ns, c.name)])
+            .collect(),
+        Arg::Locals(l) if l.is_empty() => vec![String::new()],
+        Arg::Locals(l) => l.iter().map(|v| var(v.name)).collect(),
+        Arg::Count(n) => vec![n.to_string()],
+        Arg::Switch(cases, end) => vec![format!("{} cases, end {end:06x}", cases.len())],
+        Arg::ClassCall(p, m) => vec![format!("params {p}"), names.shown("function", *m).to_string()],
+        Arg::Lazy(n, f, s) => vec![format!(
+            "@{}<{}>::{}",
+            names.shown("namespace", *n),
+            names.shown("script", *s),
+            names.shown("function", *f)
+        )],
+    }
+}
+
 pub fn listing(bytes: &[u8]) -> Result<String, String> {
     listing_with(bytes, None)
 }
@@ -511,7 +557,7 @@ pub fn listing_known(bytes: &[u8], debug: Option<&[u8]>, known: &Known) -> Resul
     listed(bytes, debug, known.into())
 }
 
-fn listed(bytes: &[u8], debug: Option<&[u8]>, known: Heard) -> Result<String, String> {
+pub(crate) fn listed(bytes: &[u8], debug: Option<&[u8]>, known: Heard) -> Result<String, String> {
     let debug = debug.map(gdb::read).transpose()?;
     let s = read(bytes, debug.as_ref())?;
     let names = Names::of(s.vm, known);
@@ -544,7 +590,6 @@ fn listed(bytes: &[u8], debug: Option<&[u8]>, known: Heard) -> Result<String, St
         let _ = writeln!(out, "#using {};", name_shown(inc, &names));
     }
 
-    let var = |v: u64| names.shown("var", v);
     let function = |f: u64| names.shown("function", f);
     let ns = |n: u64| names.shown("namespace", n);
     for f in &s.functions {
@@ -567,37 +612,9 @@ fn listed(bytes: &[u8], debug: Option<&[u8]>, known: Heard) -> Result<String, St
         out.push('\n');
         for inst in &f.insts {
             let _ = write!(out, "    {:06x} {}", inst.at, inst.op.name());
-            let _ = match &inst.arg {
-                Arg::None => Ok(()),
-                Arg::Int(v) => write!(out, " {v}"),
-                Arg::Float(v) => write!(out, " {v}"),
-                Arg::Vector(v) => write!(out, " ({}, {}, {})", v[0], v[1], v[2]),
-                Arg::Floats(v) => {
-                    let parts: Vec<String> = v.iter().map(f32::to_string).collect();
-
-                    write!(out, " ({})", parts.join(", "))
-                }
-                Arg::Hash(h) => write!(out, " {h:#x}"),
-                Arg::Var(v) => write!(out, " {v}"),
-                Arg::Vars(a, b) => write!(out, " {a} {b}"),
-                Arg::Vars3(a, b, c) => write!(out, " {a} {b} {c}"),
-                Arg::VarField(v, f) => write!(out, " {v} {}", var(*f)),
-                Arg::GlobalField(g, f) => write!(out, " {}.{}", var(*g), var(*f)),
-                Arg::Str(t) => write!(out, " {}", shown(t)),
-                Arg::AnimTree(t) => write!(out, " #animtree {}", shown(t)),
-                Arg::Anim(t, a) => write!(out, " %{}::{}", shown(t), shown(a)),
-                Arg::Jump(t) => write!(out, " {t:06x}"),
-                Arg::Call(c) => match c.params {
-                    Some(p) => write!(out, " params {p} {}::{}", ns(c.ns), function(c.name)),
-                    None => write!(out, " {}::{}", ns(c.ns), function(c.name)),
-                },
-                Arg::Locals(l) if l.is_empty() => write!(out, " "),
-                Arg::Locals(l) => l.iter().try_for_each(|v| write!(out, " {}", var(v.name))),
-                Arg::Count(n) => write!(out, " {n}"),
-                Arg::Switch(cases, end) => write!(out, " {} cases, end {end:06x}", cases.len()),
-                Arg::ClassCall(p, m) => write!(out, " params {p} {}", function(*m)),
-                Arg::Lazy(n, f, s) => write!(out, " @{}<{}>::{}", ns(*n), names.shown("script", *s), function(*f)),
-            };
+            for operand in operands(&inst.arg, &names) {
+                let _ = write!(out, " {operand}");
+            }
 
             out.push('\n');
         }
@@ -606,6 +623,40 @@ fn listed(bytes: &[u8], debug: Option<&[u8]>, known: Heard) -> Result<String, St
     }
 
     Ok(out)
+}
+
+pub(crate) fn assembly(compiled: &Compiled, known: Heard) -> Result<Assembly, String> {
+    let s = read(&compiled.bytecode, None)?;
+    let names = Names::of(s.vm, known);
+    let places = crate::assembly::places(&compiled.devmap, 0);
+    let r = Reader { bytes: &compiled.bytecode };
+    let routine = |f: &Function| -> Result<Routine, String> {
+        let ends = f.insts.iter().skip(1).map(|inst| inst.at).chain([f.end]);
+        let instructions = f.insts.iter().zip(ends).map(|(inst, end)| {
+            let (line, col) = places.get(&(inst.at as u32)).copied().unwrap_or_default();
+
+            Ok(Instruction {
+                offset: inst.at as u32,
+                size: (end - inst.at) as u32,
+                opcode: r.u16(inst.at)?,
+                name: inst.op.name(),
+                line,
+                col,
+                operands: operands(&inst.arg, &names),
+            })
+        });
+
+        Ok(Routine {
+            name: names.shown("function", f.name).to_string(),
+            offset: f.address as u32,
+            size: (f.end - f.address) as u32,
+            instructions: instructions.collect::<Result<_, String>>()?,
+        })
+    };
+
+    Ok(Assembly {
+        routines: s.functions.iter().map(routine).collect::<Result<_, String>>()?,
+    })
 }
 
 pub fn decompile(bytes: &[u8]) -> Result<String, String> {
@@ -621,11 +672,43 @@ pub fn decompile_known(bytes: &[u8], debug: Option<&[u8]>, known: &Known) -> Res
 }
 
 fn decompiled(bytes: &[u8], debug: Option<&[u8]>, known: Heard) -> Result<String, String> {
+    written(bytes, debug, known).map(|text| format!("{}{text}", crate::HEADER))
+}
+
+pub(crate) fn written(bytes: &[u8], debug: Option<&[u8]>, known: Heard) -> Result<String, String> {
     crate::stack::spread(|| {
         let debug = debug.map(gdb::read).transpose()?;
         let s = read(bytes, debug.as_ref())?;
 
-        write::script(&s, &Temps::default(), &Plan::default(), known).map(|text| format!("{}{text}", crate::HEADER))
+        let vm = &jup::vm::T9;
+        if !matches!(s.vm, Vm::T8(_) | Vm::T9(_)) {
+            return write::script(&s, &Temps::default(), &Plan::default(), known);
+        }
+
+        let hashes: Option<Vec<u64>> = s
+            .includes
+            .iter()
+            .map(|name| match name {
+                Name::Hash(hash) => Some(*hash),
+                Name::Text(_) => None,
+            })
+            .collect();
+
+        let plan = Plan {
+            includes: hashes.and_then(|hashes| jup::decompile::includes(s.vm, &hashes, known)),
+            ..Plan::default()
+        };
+
+        if s.vm == vm.ir && s.checksum == vm.default_checksum {
+            return write::script(&s, jup::decompile::cached_temps(vm), &plan, known);
+        }
+
+        let temps = Temps {
+            known: jup::decompile::known(vm),
+            ..Temps::default()
+        };
+
+        write::script(&s, &temps, &plan, known)
     })
 }
 

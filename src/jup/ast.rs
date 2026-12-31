@@ -188,7 +188,7 @@ pub enum E<'a> {
     FuncRef { ns: Option<(&'a str, bool)>, name: &'a str },
     BuiltinRef { name: &'a str, method: Option<bool> },
     VarRef(Expr<'a>),
-    LazyRef,
+    LazyRef { ns: &'a str, path: &'a str, name: &'a str },
     AnimRef { tree: Option<&'a str>, anim: Cow<'a, str> },
     DataRef,
     Paren(Expr<'a>),

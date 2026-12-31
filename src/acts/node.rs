@@ -157,6 +157,7 @@ pub enum Node {
         prefix: &'static str,
     },
     VarRef(Rc<Node>),
+    Named(Rc<Node>),
     Access(Rc<[Node; 2]>),
     SafeAccess(Rc<[Node; 2]>),
     Index(Rc<[Node; 2]>),
@@ -467,9 +468,12 @@ impl Node {
         match self {
             Node::Vector(parts) => Rc::make_mut(parts).iter_mut().for_each(f),
             Node::Ternary(parts) => Rc::make_mut(parts).iter_mut().for_each(f),
-            Node::VarRef(a) | Node::Unary { operand: a, .. } | Node::Delta { target: a, .. } | Node::IsDefined(a) | Node::Return(a) => {
-                f(Rc::make_mut(a))
-            }
+            Node::VarRef(a)
+            | Node::Named(a)
+            | Node::Unary { operand: a, .. }
+            | Node::Delta { target: a, .. }
+            | Node::IsDefined(a)
+            | Node::Return(a) => f(Rc::make_mut(a)),
             Node::Access(sides) | Node::SafeAccess(sides) | Node::Index(sides) | Node::Binary { sides, .. } | Node::Set { sides, .. } => {
                 Rc::make_mut(sides).iter_mut().for_each(f)
             }
@@ -586,7 +590,7 @@ impl Node {
                     operands: o,
                 },
             ) => kind == k && flags == f && operands.len() == o.len() && operands.iter().zip(o).all(|(a, b)| a.same(b)),
-            (Node::IsDefined(a), Node::IsDefined(b)) => a.same(b),
+            (Node::IsDefined(a), Node::IsDefined(b)) | (Node::Named(a), Node::Named(b)) => a.same(b),
             _ => false,
         }
     }
@@ -976,6 +980,11 @@ impl Printer<'_> {
                     if *script != 0 {
                         self.out.push('<');
                         names.write_tmp(self.out, "script", *script);
+
+                        if names.path(*script).is_some_and(|path| !path.ends_with(".csc")) {
+                            self.out.push_str(".gsc");
+                        }
+
                         self.out.push('>');
                     }
 
@@ -987,6 +996,7 @@ impl Printer<'_> {
                     None => names.write_tmp(self.out, "function", *func),
                 }
             }
+            Node::Named(name) => self.write_expr(name),
             Node::VarRef(v) => {
                 self.out.push('&');
                 self.write_expr(v);
@@ -1133,7 +1143,13 @@ impl Printer<'_> {
             }
             Node::New { class, call } => {
                 self.out.push_str("new ");
-                names.write_tmp(self.out, "class", *class);
+
+                let kind = match names.vm {
+                    ir::Vm::T9(_) => "var",
+                    _ => "class",
+                };
+
+                names.write_tmp(self.out, kind, *class);
 
                 match call {
                     Some(c) => self.write_expr(c),

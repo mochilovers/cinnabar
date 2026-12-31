@@ -74,7 +74,7 @@ impl Reads {
             Node::Vector(parts) => self.all(&**parts),
             Node::Ternary(parts) => self.all(&**parts),
             Node::Index(parts) | Node::Binary { sides: parts, .. } => self.all(&**parts),
-            Node::VarRef(a) | Node::Unary { operand: a, .. } | Node::Delta { target: a, .. } => self.node(a),
+            Node::VarRef(a) | Node::Named(a) | Node::Unary { operand: a, .. } | Node::Delta { target: a, .. } => self.node(a),
             Node::IsDefined(a) | Node::IsFalse { value: a, .. } | Node::IsType { value: a, .. } | Node::Return(a) => self.node(a),
             Node::Array(items) => items.iter().for_each(|(key, value)| {
                 self.all(key);

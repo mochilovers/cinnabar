@@ -48,26 +48,26 @@ pub mod at_t10 {
 pub fn moved(layout: Layout) -> (usize, usize, usize) {
     match layout {
         Layout::Jup => (at::STRING_COUNT, at::CHECKSUM, at::STRING_TABLE),
-        Layout::T10 => (at_t10::STRING_COUNT, at_t10::CHECKSUM, at_t10::STRING_TABLE),
+        Layout::T10 | Layout::T9 => (at_t10::STRING_COUNT, at_t10::CHECKSUM, at_t10::STRING_TABLE),
     }
 }
 
 pub fn export_at(layout: Layout) -> (usize, usize, usize, usize) {
     match layout {
         Layout::Jup => (24, 32, 36, 37),
-        Layout::T10 => (24, 28, 32, 33),
+        Layout::T10 | Layout::T9 => (24, 28, 32, 33),
     }
 }
 
-fn put16(data: &mut [u8], at: usize, v: u16) {
+pub(super) fn put16(data: &mut [u8], at: usize, v: u16) {
     data[at..at + 2].copy_from_slice(&v.to_le_bytes());
 }
 
-fn put32(data: &mut [u8], at: usize, v: u32) {
+pub(super) fn put32(data: &mut [u8], at: usize, v: u32) {
     data[at..at + 4].copy_from_slice(&v.to_le_bytes());
 }
 
-fn put64(data: &mut [u8], at: usize, v: u64) {
+pub(super) fn put64(data: &mut [u8], at: usize, v: u64) {
     data[at..at + 8].copy_from_slice(&v.to_le_bytes());
 }
 
@@ -169,6 +169,7 @@ fn size(vm: &Vm, node: &Placed, op: Option<Op>, vars: usize) -> Result<usize, Sa
     Ok(match &node.node {
         Node::Label(_) => 0,
         Node::Op(_) | Node::RawOp(_) => 1,
+        Node::Global(_) => 3,
         Node::Data(_, v) => 1 + v.len(),
         Node::Hash(..) => 9,
         Node::Raw(v) => v.len(),
@@ -197,7 +198,7 @@ fn size(vm: &Vm, node: &Placed, op: Option<Op>, vars: usize) -> Result<usize, Sa
         Node::Jump(..) => 3,
         Node::Switch(_) => 5,
         Node::Cases(cases) => 3 + CASE * cases.len(),
-        Node::Lazy => 17,
+        Node::Lazy { .. } => 17,
     })
 }
 
@@ -340,9 +341,13 @@ fn write_function(
                     out.push(case.kind);
                 }
             }
-            Node::Lazy => {
+            Node::Lazy { .. } => {
                 out.push(byte(vm, Op::T8cGetLazyFunction, node.pos)?);
                 out.extend([0u8; 16]);
+            }
+            Node::Global(op) => {
+                out.push(byte(vm, *op, node.pos)?);
+                out.extend([0u8; 2]);
             }
         }
     }
@@ -350,7 +355,7 @@ fn write_function(
     Ok(out)
 }
 
-fn pad_to(data: &mut Vec<u8>, align: usize) {
+pub(super) fn pad_to(data: &mut Vec<u8>, align: usize) {
     while !data.len().is_multiple_of(align) {
         data.push(0);
     }
@@ -521,7 +526,7 @@ pub fn write(unit: &mut Unit, name: &str) -> Result<Vec<u8>, Said> {
 
         match vm.layout {
             Layout::Jup => put64(&mut data, entry + crc_at, checksum as u64),
-            Layout::T10 => put32(&mut data, entry + crc_at, checksum),
+            Layout::T10 | Layout::T9 => put32(&mut data, entry + crc_at, checksum),
         }
 
         put32(&mut data, entry + address_at, location as u32);

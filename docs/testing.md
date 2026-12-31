@@ -136,6 +136,10 @@ way](mwiii.md#where-it-differs-from-acts). The black ops 6 tests keep acts' outp
   the same bytes as the `.gscc` acts wrote for black ops 7, and its decompile compiled back to them; one script with
   `-D` defines; what acts refuses (`!==`, a path call, `waittill` as a value or with no caller, `endon` with no event)
   refused; the opcodes acts has no name for compiled and read back as they were written.
+- `tests/t9.rs`: three scripts of `tests/corpus_t9`, one of them a `.csc`, against the objects acts made of them, both ways:
+  compiled to the same bytes, and decompiled to text that compiles to the same code. The objects are from an acts built
+  with its `Rand` returning 0, as acts picks its opcodes at random: `acts gscc -g cw --name scripts/cinnabar/<file> -o
+  <name> <file>`, with `--name-client` in place of `--name` for the `.csc`.
 - `tests/mw4.rs`: the same scripts as `tests/bo7.rs` and one of `tests/corpus_mw4`, a number at each size, for the
   three versions of modern warfare 4, each the same bytes as acts' `.gscc` in `tests/corpus_mw4` and its decompile compiled
   back to them; what its maps lack refused; each version told by its names and its magic.

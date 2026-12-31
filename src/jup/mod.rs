@@ -11,13 +11,14 @@ pub mod order;
 pub mod parser;
 pub mod preprocessor;
 pub mod search;
+pub mod t9;
 #[cfg(test)]
 mod tests;
 pub mod vm;
 
 use crate::fault::Pos;
 use crate::names::{Heard, Kind, Own, Refused};
-use crate::{Assembly, Backend, Compiled, Job, Mistake};
+use crate::{Assembly, Backend, Compiled, Job, Mistake, objects};
 use lexer::Said;
 use preprocessor::Preprocessor;
 
@@ -30,6 +31,7 @@ pub static JUP_SP: Jup = Jup { vm: &vm::MWIII_SP };
 pub static BO6: Jup = Jup { vm: &vm::BO6 };
 pub static BO6_V1: Jup = Jup { vm: &vm::BO6_V1 };
 pub static BO7: Jup = Jup { vm: &vm::BO7 };
+pub static T9: Jup = Jup { vm: &vm::T9 };
 pub static MW4: Jup = Jup { vm: &vm::MW4 };
 pub static MW4_1B: Jup = Jup { vm: &vm::MW4_1B };
 pub static MW4_1A: Jup = Jup { vm: &vm::MW4_1A };
@@ -74,9 +76,17 @@ pub fn build_for(
 fn text(vm: &'static vm::Vm, job: &Job, printed: &mut Vec<Said>) -> Result<String, Said> {
     // StringContainer::AppendFile
     let mut data = format!("{}\n", job.source).into_bytes();
-    let mut pre = Preprocessor::new(vm.defines, job.includes, job.options.lenient, !job.dev());
+    let mut defines = vm.defines.to_vec();
+    if let Some(end) = defines
+        .iter_mut()
+        .find(|define| job.options.client && vm.client && **define == "_GSC")
+    {
+        *end = "_CSC";
+    }
+
+    let mut pre = Preprocessor::new(&defines, job.includes, job.options.lenient, !job.dev());
     for (define, text) in &job.options.defines {
-        if !vm.defines.contains(&define.as_str()) {
+        if !defines.contains(&define.as_str()) {
             pre.defines.insert(define.as_bytes().to_vec(), text.as_bytes().to_vec());
         }
     }
@@ -138,7 +148,12 @@ pub fn build(vm: &'static vm::Vm, job: &Job) -> Result<Compiled, Said> {
         return Err(first(&mut printed, "error when parsing the object"));
     }
 
-    match object::write(&mut unit, job.name) {
+    let write = match vm.aligned() {
+        true => t9::write,
+        false => object::write,
+    };
+
+    match write(&mut unit, job.name) {
         Ok(bytecode) => Ok(Compiled {
             bytecode,
             stack: Vec::new(),
@@ -194,10 +209,19 @@ impl Backend for Jup {
     }
 
     fn listing(&self, compiled: &Compiled, own: Option<&Own>) -> String {
+        if self.vm.aligned() {
+            return objects::listed(&compiled.bytecode, None, own.map_or_default(Heard::of))
+                .unwrap_or_else(|why| format!("// couldn't read the script: {why}\n"));
+        }
+
         disassembler::listing(&compiled.bytecode, own.map_or_default(Heard::of))
     }
 
     fn assembly(&self, compiled: &Compiled, own: Option<&Own>) -> Result<Assembly, String> {
+        if self.vm.aligned() {
+            return objects::assembly(compiled, own.map_or_default(Heard::of));
+        }
+
         disassembler::assembly(compiled, own.map_or_default(Heard::of))
     }
 
@@ -206,6 +230,10 @@ impl Backend for Jup {
     }
 
     fn decompile(&self, compiled: &Compiled, own: Option<&Own>) -> Result<String, String> {
+        if self.vm.aligned() {
+            return objects::written(&compiled.bytecode, None, own.map_or_default(Heard::of));
+        }
+
         crate::stack::spread(|| decompile::decompile(&compiled.bytecode, own.map_or_default(Heard::of)))
     }
 

@@ -327,6 +327,7 @@ fn compiles_are_deterministic() {
             Game::Iw8 | Game::Iw8_120 | Game::Iw9 | Game::S4 | Game::Jup => SCRIPT.to_string(),
             Game::S2 => older.replace(" iprintln(\"developer\")", " self iprintln(\"developer\")"),
             Game::H2 => older.replace("self iprintln(total)", "iprintln(total)"),
+            Game::T9 => include_str!("corpus_t9/basics.gsc").to_string(),
             _ => older,
         };
 

@@ -10,7 +10,7 @@ use clap::error::ErrorKind;
 use clap::{Args as _, Command, FromArgMatches as _};
 use walkdir::WalkDir;
 
-const GAMES: &str = "iw5 iw6 iw7 iw8 iw8_120 iw9 s1 s2 s4 h1 h2 mwiii mwiii_sp bo6 bo6_v1 bo7 mw4 mw4_1b mw4_1a";
+const GAMES: &str = "iw5 iw6 iw7 iw8 iw8_120 iw9 s1 s2 s4 h1 h2 mwiii mwiii_sp bo6 bo6_v1 bo7 mw4 mw4_1b mw4_1a t9";
 
 const COMMANDS: [(&str, &str, &str); 5] = [
     (
@@ -192,7 +192,8 @@ fn compile(args: &Args) -> Result<(), ExitCode> {
             .map(|b| cinnabar::text_of(&b))
     };
 
-    let client = [&name, &*args.file.to_string_lossy()].iter().any(|name| name.ends_with(".csc")) && args.command != "gscc";
+    let client =
+        [&name, &*args.file.to_string_lossy()].iter().any(|name| name.ends_with(".csc")) && (args.command != "gscc" || game == Game::T9);
     let context = Context::new(game);
     let check = args.command == "check";
     let build = match args.prod && !check {
@@ -253,6 +254,11 @@ fn compile(args: &Args) -> Result<(), ExitCode> {
         (false, game) => cinnabar::files(&compiled, game, build)
             .into_iter()
             .map(|(ext, bytes)| {
+                let ext = match (ext, game) {
+                    (".gscc", Game::T9) if client => ".cscc",
+                    _ => ext,
+                };
+
                 let path = match (ext, base.extension()) {
                     (".gscbin", Some(_)) if args.out.is_some() => base.clone(),
                     _ => with_suffix(&base, ext),

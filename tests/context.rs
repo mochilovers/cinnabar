@@ -672,7 +672,7 @@ fn every_name_leads_to_its_id_and_back() {
             let names = context.names(kind);
             let has = match kind {
                 Kind::Opcode => Some(true),
-                Kind::Function | Kind::Method => Some(true),
+                Kind::Function | Kind::Method => Some(game != Game::T9),
                 Kind::Token => Some(!hashed),
                 Kind::Path => hashed.then_some(false),
                 _ => Some(false),
@@ -714,7 +714,7 @@ fn what_no_table_names_comes_back_defined() {
 
         assert_eq!(context.id(Kind::Opcode, "OP_None"), None);
         assert_eq!(
-            (context.name(Kind::Opcode, 0x100), context.shown(Kind::Opcode, 0x100)),
+            (context.name(Kind::Opcode, 0x1_0000), context.shown(Kind::Opcode, 0x1_0000)),
             (None, None)
         );
 
@@ -988,7 +988,7 @@ fn every_instruction_has_its_place() {
                 let mut at = routine.offset;
                 for i in &routine.instructions {
                     assert_eq!(i.offset, at, "{game:?} {routine:?}");
-                    assert_eq!(i.opcode, with.bytecode[at as usize]);
+                    assert_eq!(i.opcode as u8, with.bytecode[at as usize]);
                     assert_eq!(context.name(Kind::Opcode, i.opcode as u64), Some(i.name), "{game:?}");
 
                     for within in at..at + i.size {
@@ -1292,6 +1292,10 @@ fn an_index_of_a_context_knows_its_builtins() {
 
         context.remove(Kind::Function, "mymod_print").unwrap();
         assert!(Index::of(&context).builtin("mymod_print", false).is_none(), "{game:?}");
+
+        if game == Game::T9 {
+            continue;
+        }
 
         context.remove(Kind::Function, "setdvar").unwrap();
         assert!(Index::new(game.name()).builtin("setdvar", false).is_some(), "{game:?}");

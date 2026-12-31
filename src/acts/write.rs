@@ -5,6 +5,7 @@ use super::asm::{Ctx, Temps};
 use super::blocks;
 use super::ir::{self, Function, Name, Script, Text, VAR_ARRAY_REF, VAR_T9_REF, VAR_VARIADIC};
 use super::node::{Block, BlockKind, Names, Node, Printer, Stmt, write_text};
+use super::opcode::Op;
 use super::unset::Reads;
 use crate::names::Heard;
 use crate::{FxMap, FxSet};
@@ -151,7 +152,9 @@ pub fn script(script: &Script, temps: &Temps, plan: &Plan, known: Heard) -> Resu
     let mut tree: Option<Text> = None;
     for &i in &order {
         let f = &script.functions[i];
-        if f.vtable {
+        let class = |f: &Function| f.insts.iter().any(|inst| inst.op == Op::T9SetVariableFieldFromEvalArrayRef);
+
+        if f.vtable && !(temps.acts && class(f)) {
             continue;
         }
 
@@ -169,6 +172,11 @@ pub fn script(script: &Script, temps: &Temps, plan: &Plan, known: Heard) -> Resu
                 0 => writeln!(out, "#namespace namespace_0;\n"),
                 _ => writeln!(out, "#namespace {};\n", names.tmp("namespace", f.ns)),
             };
+        }
+
+        if f.vtable {
+            let _ = writeln!(out, "class {}\n{{\n}}\n", names.tmp("var", f.name));
+            continue;
         }
 
         let d = function(script, f, temps);

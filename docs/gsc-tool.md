@@ -99,7 +99,7 @@ The bytes are the same: `cargo test` holds both to it, with builtins and defines
 ## What there is no match for
 
 - Building bytes from a listing (`asm`), and an ast to read or edit between the steps.
-- iw5, iw6 and s1 for consoles, and black ops ii (`t6`). Black ops 3, 4 and cold war are decompiled and not compiled.
+- iw5, iw6 and s1 for consoles, and black ops ii (`t6`). Black ops 3 and 4 are decompiled and not compiled.
 - `build::dev_blocks2`: `/$ $/` is read and left out.
 - `decrypt_string`: nothing locked is opened.
 - Macros with `...` and `__VA_ARGS__`, and the rest `main`'s preprocessor learned of c since `old_code`. A macro's

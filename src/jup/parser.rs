@@ -1164,14 +1164,14 @@ impl<'a> Parser<'a> {
                     return Ok(self.expr(start, E::DataRef));
                 }
 
-                self.ident()?;
+                let ns = self.ident()?.text;
                 self.expect(T::Lt, "<")?;
-                self.expect(T::Path, "PATH")?;
+                let path = self.expect(T::Path, "PATH")?.text;
                 self.expect(T::Gt, ">")?;
                 self.expect(T::Scope, "::")?;
-                self.ident()?;
+                let name = self.ident()?.text;
 
-                return Ok(self.expr(start, E::LazyRef));
+                return Ok(self.expr(start, E::LazyRef { ns, path, name }));
             }
             T::Percent => {
                 self.at += 1;

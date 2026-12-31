@@ -8,6 +8,7 @@ use crate::bytes::{size_at, u16_at, u64_at};
 pub enum Layout {
     Jup,
     T10,
+    T9,
 }
 
 pub const USE_PRE_SCRIPT_CALL: u8 = 1 << 1;
@@ -15,6 +16,7 @@ pub const RETURN_VALUE: u8 = 1 << 2;
 pub const SELF_PARAM: u8 = 1 << 3;
 pub const USE_COUNT: u8 = 1 << 4;
 pub const UNPACK: u8 = 1 << 5;
+pub const HASH_PARAM: u8 = 1 << 6;
 
 pub struct OpFunc {
     pub name: &'static str,
@@ -49,6 +51,12 @@ macro_rules! funcs {
 macro_rules! dev_calls {
     ($way:ident; $($name:literal),*) => {
         &[$(hash::$way($name.as_bytes()) & hash::MASK60),*]
+    };
+}
+
+macro_rules! t9_globals {
+    ($($name:literal),*) => {
+        &[$((hash::t89_scr($name.as_bytes()), $name, Op::GetGlobal, Some(Op::GetGlobalObject))),*]
     };
 }
 
@@ -109,6 +117,27 @@ const T11_FUNCS: &[OpFunc] = funcs! {
     "profilestop", "profilestop()", ProfileStop, 0, 0..=0;
 };
 
+const T9_FUNCS: &[OpFunc] = funcs! {
+    t89_scr;
+    "profilestart", "profilestart()", ProfileStart, 0, 0..=0;
+    "profilestop", "profilestop()", ProfileStop, 0, 0..=0;
+    "pixbeginevent", "pixbeginevent(#\"name\")", PixBeginEvent, HASH_PARAM, 0..=0;
+    "pixendevent", "pixendevent()", PixEndEvent, 0, 0..=0;
+    "isdefined", "isdefined(object) -> bool", IsDefined, RETURN_VALUE, 1..=1;
+    "notify", "<caller> notify(event, param*)", Notify, SELF_PARAM | USE_PRE_SCRIPT_CALL, 1..=255;
+    "endon", "<caller> endon(event+)", EndOn, SELF_PARAM | USE_COUNT, 1..=255;
+    "endoncallback", "<caller> endoncallback(func, event+)", EndOnCallback, SELF_PARAM | USE_COUNT, 2..=255;
+    "endoncallbackparam", "<caller> endoncallback(func, param, event+)", T9EndOnCallbackParam, SELF_PARAM | USE_COUNT, 3..=255;
+    "vectorscale", "vectorscale(vector, factor) -> vector", VectorScale, RETURN_VALUE, 2..=2;
+    "waittill", "<caller> waittill(event) -> struct", WaitTill, SELF_PARAM | USE_COUNT | RETURN_VALUE, 1..=255;
+    "waittillmatch", "<caller> waittillmatch(event, match) -> struct", WaitTillMatch, SELF_PARAM | USE_COUNT | RETURN_VALUE, 2..=255;
+    "waittillmatchtimeout", "<caller> waittillmatchtimeout(event, match, timeout) -> struct", WaitTillMatchTimeout, SELF_PARAM | USE_COUNT | RETURN_VALUE, 3..=255;
+    "waittilltimeout", "<caller> waittilltimeout(event, timeout) -> struct", WaittillTimeout, SELF_PARAM | USE_COUNT | RETURN_VALUE, 2..=255;
+    "wait", "wait(time)", Wait, 0, 1..=1;
+    "waitframe", "waitframe(frames)", WaitFrame, 0, 1..=1;
+    "waittillframeend", "waittillframeend()", WaitTillFrameEnd, 0, 0..=0;
+};
+
 pub const RAW_VTABLE: u8 = 0x15;
 
 pub type Hasher = fn(&[u8]) -> u64;
@@ -121,6 +150,8 @@ pub struct Vm {
     pub table: fn() -> &'static Table,
     // VmInfo::HashField
     pub field: fn(&str) -> u64,
+    // VmInfo::HashPath
+    pub path: fn(&str) -> u64,
     pub hash: Hasher,
     pub scr: (Op, Hasher),
     pub funcs: &'static [OpFunc],
@@ -140,10 +171,18 @@ pub struct Vm {
     pub marks_flat_args: bool,
     // MW23GSCOBJHandler
     pub campaign: bool,
+    // VMF_CLIENT_VM
+    pub client: bool,
+    // VmInfo::compilerHookFunctionName
+    pub compiler_hook: Option<&'static str>,
     pub defines: &'static [&'static str],
 }
 
 impl Vm {
+    pub fn aligned(&self) -> bool {
+        self.layout == Layout::T9
+    }
+
     pub fn table(&self) -> &'static Table {
         (self.table)()
     }
@@ -167,7 +206,7 @@ impl Vm {
     pub fn header(&self) -> usize {
         match self.layout {
             Layout::Jup => 0x60,
-            Layout::T10 => 0x58,
+            Layout::T10 | Layout::T9 => 0x58,
         }
     }
 
@@ -189,7 +228,7 @@ impl Vm {
             out |= 4;
         }
 
-        if self.layout == Layout::T10 && flags & EVENT != 0 {
+        if self.layout != Layout::Jup && flags & EVENT != 0 {
             out |= 0x20;
         }
 
@@ -218,7 +257,7 @@ impl Vm {
             out |= PRIVATE;
         }
 
-        if self.layout == Layout::T10 && raw & 0x20 != 0 {
+        if self.layout != Layout::Jup && raw & 0x20 != 0 {
             out |= EVENT;
         }
 
@@ -237,6 +276,7 @@ pub static MWIII: Vm = Vm {
     layout: Layout::Jup,
     table: opcode::table,
     field: hash::field,
+    path: hash::path,
     hash: hash::hash64a,
     scr: (Op::GetHash, hash::jup_scr),
     funcs: JUP_FUNCS,
@@ -264,6 +304,8 @@ pub static MWIII: Vm = Vm {
     checksum_hashed: false,
     marks_flat_args: false,
     campaign: false,
+    client: false,
+    compiler_hook: None,
     defines: &["_SUPPORTS_GCSC", "_JUP", "_PC", "_GSC"],
 };
 
@@ -298,6 +340,7 @@ pub static BO6: Vm = Vm {
     layout: Layout::T10,
     table: opcode::bo6,
     field: hash::t10_field,
+    path: hash::path,
     hash: hash::hash64a,
     scr: (Op::T10GetScrHash, hash::t10_scr),
     funcs: T10_FUNCS,
@@ -323,6 +366,8 @@ pub static BO6: Vm = Vm {
     checksum_hashed: false,
     marks_flat_args: false,
     campaign: false,
+    client: false,
+    compiler_hook: None,
     defines: &["_SUPPORTS_GCSC", "_T10", "_BLACK_OPS_6", "_GSC"],
 };
 
@@ -386,6 +431,50 @@ pub static MW4_1A: Vm = Vm {
     table: opcode::mw4_1a,
     defines: &["_SUPPORTS_GCSC", "_T11", "_MODERN_WARFARE_4", "_GSC"],
     ..MW4
+};
+
+// OpCodeT938Registry::OpCode
+pub static T9: Vm = Vm {
+    name: "t9",
+    magic: 0x38000a0d43534780,
+    ir: ir::Vm::T9(0x38),
+    layout: Layout::T9,
+    table: opcode::t9,
+    field: hash::t9_field,
+    path: hash::t9_path,
+    hash: hash::hash64,
+    scr: (Op::GetHash, hash::t89_scr),
+    funcs: T9_FUNCS,
+    dev_calls: dev_calls!(t89_scr; "assert", "assertmsg", "errormsg", "throw", "println"),
+    globals: t9_globals!("level", "game", "classes", "mission", "anim", "world", "sharedstructs", "memory"),
+    datatypes: &[
+        "functionptr",
+        "scriptfunctionptr",
+        "codefunctionptr",
+        "string",
+        "array",
+        "weapon",
+        "int",
+        "float",
+        "vec",
+        "class",
+        "struct",
+        "hash",
+    ],
+    iw_calls: false,
+    param_flags: true,
+    full_file_namespace: false,
+    istring_hashed: false,
+    file_namespace: false,
+    event_handler: true,
+    vararg: true,
+    default_checksum: 0xC97916A2,
+    checksum_hashed: false,
+    marks_flat_args: false,
+    campaign: false,
+    client: true,
+    compiler_hook: Some("isprofilebuild"),
+    defines: &["_SUPPORTS_GCSC", "_T9", "_PC", "_GSC", "_SUPPORTS_LAZYLINK"],
 };
 
 pub fn of_bytes(bytes: &[u8]) -> Option<&'static Vm> {

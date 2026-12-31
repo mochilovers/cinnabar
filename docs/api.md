@@ -16,7 +16,7 @@ For C and C++, see [c.md](c.md).
 ## Library
 
 ```rust
-pub enum Game { Iw5, Iw6, Iw7, Iw8, Iw8_120, Iw9, S1, S2, S4, H1, H2, Jup, JupSp, Bo6, Bo6V1, Bo7, Mw4, Mw4_1b, Mw4_1a }   // Game::ALL, Game::from_name, Game::name
+pub enum Game { Iw5, Iw6, Iw7, Iw8, Iw8_120, Iw9, S1, S2, S4, H1, H2, Jup, JupSp, Bo6, Bo6V1, Bo7, Mw4, Mw4_1b, Mw4_1a, T9 }   // Game::ALL, Game::from_name, Game::name
 
 pub struct Mistake { pub line: usize, pub col: usize, pub said: String }   // 1-based
 pub struct Compiled { pub bytecode: Vec<u8>, pub stack: Vec<u8>, pub devmap: Vec<u8> }
@@ -56,7 +56,7 @@ pub fn zone::scripts(zone: &[u8], head: &zone::Head) -> Vec<(String, Vec<u8>)>;
   `iw7`/`infinitewarfare`, `iw8`/`mw19`, `iw8_120`/`mw19_120`, `iw9`/`mw22`, `s1`/`aw`, `s2`/`wwii`/`ww2`,
   `s4`/`vanguard`, `h1`/`mwr`, `h2`/`mw2cr`, `jup`/`mwiii`/`mw23`, `jup_sp`/`mwiii_sp`/`mw23a`, `bo6`/`t10`/`cer`/
   `blackops6`, `bo6_v1`, `bo7`/`t11`/`sat`/`blackops7`, `mw4`/`iw10`/`modernwarfare7`, `mw4_1b`/`iw10_1b`/`modernwarfare7_1b`,
-  `mw4_1a`/`iw10_1a`/`modernwarfare7_1a`. `Game::name` is gsc-tool's, and `jup_sp` mwiii's campaign.
+  `mw4_1a`/`iw10_1a`/`modernwarfare7_1a`, `t9`/`cw`/`bocw`/`coldwar`/`blackopscoldwar`. `Game::name` is gsc-tool's, and `jup_sp` mwiii's campaign.
 - `check` lexes, preprocesses, parses and compiles without producing output. It reads no other
   file. An `#include` it can't read is trusted (a call that nothing else matches is assumed to be there)
   and an `#inline` header is treated as empty. It is fast enough to run on every keystroke (a
@@ -281,9 +281,9 @@ cinnabar gscc <file.gsc> -g <game> [-p <platform>] [-o out] [--name asset/name.g
 
 | flag | does |
 | --- | --- |
-| `-g` | the game: `iw5`, `iw6`, `iw7`, `iw8`, `iw8_120`, `iw9`, `s1`, `s2`, `s4`, `h1`, `h2`, `mwiii`, `mwiii_sp`, `bo6`, `bo6_v1`, `bo7`, `mw4`, `mw4_1b`, `mw4_1a`, or any name `Game::from_name` takes |
+| `-g` | the game: `iw5`, `iw6`, `iw7`, `iw8`, `iw8_120`, `iw9`, `s1`, `s2`, `s4`, `h1`, `h2`, `mwiii`, `mwiii_sp`, `bo6`, `bo6_v1`, `bo7`, `mw4`, `mw4_1b`, `mw4_1a`, `t9`, or any name `Game::from_name` takes |
 | `-o` | where to write. Defaults to the input's name, and a decompile prints to the console |
-| `--name` | the script's name inside the game (`__FILE__`). For mwiii and black ops 6 and 7 it is hashed into the header. Without it mwiii and its campaign take the file's path from `--root`, or no name where the file is outside of it, and the others and `gscc` a zero hash, as acts does |
+| `--name` | the script's name inside the game (`__FILE__`). For mwiii, cold war and black ops 6 and 7 it is hashed into the header. Without it mwiii and its campaign take the file's path from `--root`, or no name where the file is outside of it, and the others and `gscc` a zero hash, as acts does |
 | `-g` with a `.csc`, by its name or `--name` | a client script. Its includes and its calls into other scripts end in `.csc` |
 | `--root` | the folder to read includes, headers and inserts from. The script's folder is tried next |
 | `--prod` | drop developer blocks |

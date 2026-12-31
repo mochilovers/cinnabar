@@ -54,10 +54,11 @@ pub enum Game {
     Mw4,
     Mw4_1b,
     Mw4_1a,
+    T9,
 }
 
 impl Game {
-    pub const ALL: [Game; 19] = [
+    pub const ALL: [Game; 20] = [
         Game::Iw5,
         Game::Iw6,
         Game::Iw7,
@@ -77,6 +78,7 @@ impl Game {
         Game::Mw4,
         Game::Mw4_1b,
         Game::Mw4_1a,
+        Game::T9,
     ];
 
     pub fn from_name(name: &str) -> Option<Game> {
@@ -100,6 +102,7 @@ impl Game {
             "mw4" | "iw10" | "modernwarfare7" => Some(Game::Mw4),
             "mw4_1b" | "iw10_1b" | "modernwarfare7_1b" => Some(Game::Mw4_1b),
             "mw4_1a" | "iw10_1a" | "modernwarfare7_1a" => Some(Game::Mw4_1a),
+            "t9" | "cw" | "bocw" | "coldwar" | "blackopscoldwar" => Some(Game::T9),
             _ => None,
         }
     }
@@ -125,13 +128,14 @@ impl Game {
             Game::Mw4 => "mw4",
             Game::Mw4_1b => "mw4_1b",
             Game::Mw4_1a => "mw4_1a",
+            Game::T9 => "t9",
         }
     }
 
     pub fn acts(self) -> bool {
         matches!(
             self,
-            Game::Jup | Game::JupSp | Game::Bo6 | Game::Bo6V1 | Game::Bo7 | Game::Mw4 | Game::Mw4_1b | Game::Mw4_1a
+            Game::Jup | Game::JupSp | Game::Bo6 | Game::Bo6V1 | Game::Bo7 | Game::Mw4 | Game::Mw4_1b | Game::Mw4_1a | Game::T9
         )
     }
 
@@ -165,6 +169,7 @@ impl Game {
             Game::Mw4 => &jup::MW4,
             Game::Mw4_1b => &jup::MW4_1B,
             Game::Mw4_1a => &jup::MW4_1A,
+            Game::T9 => &jup::T9,
         }
     }
 }

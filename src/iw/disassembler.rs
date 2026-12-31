@@ -240,7 +240,7 @@ pub fn assembly(spec: Dialect, compiled: &Compiled) -> Done<Assembly> {
         Instruction {
             offset: inst.index,
             size: inst.size,
-            opcode: compiled.bytecode[inst.index as usize],
+            opcode: compiled.bytecode[inst.index as usize] as u16,
             name: inst.op.name(),
             line,
             col,

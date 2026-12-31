@@ -32,6 +32,7 @@ fn game(vm: &'static Vm) -> Game {
         (&jup::BO6, Game::Bo6),
         (&jup::BO6_V1, Game::Bo6V1),
         (&jup::BO7, Game::Bo7),
+        (&jup::T9, Game::T9),
         (&jup::MW4, Game::Mw4),
         (&jup::MW4_1B, Game::Mw4_1b),
         (&jup::MW4_1A, Game::Mw4_1a),
@@ -147,6 +148,7 @@ pub fn callable(ir: ir::Vm, name: &str) -> bool {
         ir::Vm::T10 => &vm::BO6,
         ir::Vm::T11 => &vm::BO7,
         ir::Vm::Iw10(_) => &vm::MW4,
+        ir::Vm::T9(_) => &vm::T9,
         _ => return lexer::plain_word(name),
     };
 
@@ -158,7 +160,7 @@ pub fn id(vm: &Vm, kind: Kind, name: &str) -> Option<u64> {
         return Op::ALL
             .iter()
             .find(|op| op.name() == name)
-            .and_then(|op| vm.table().byte(*op))
+            .and_then(|op| vm.table().id(*op))
             .map(u64::from);
     }
 
@@ -171,7 +173,7 @@ pub fn id(vm: &Vm, kind: Kind, name: &str) -> Option<u64> {
 
 pub fn name<'a>(vm: &'static Vm, known: Heard<'a>, kind: Kind, id: u64) -> Option<&'a str> {
     if kind == Kind::Opcode {
-        return u8::try_from(id).ok().and_then(|byte| vm.table().op(byte)).map(Op::name);
+        return u16::try_from(id).ok().and_then(|id| vm.table().op(id)).map(Op::name);
     }
 
     known
@@ -202,9 +204,7 @@ pub fn shown(vm: &'static Vm, known: Heard, kind: Kind, id: u64) -> Option<Strin
 
 pub fn names(vm: &'static Vm, known: Heard, kind: Kind) -> Vec<(String, u64)> {
     if kind == Kind::Opcode {
-        return (0..=255u8)
-            .filter_map(|byte| vm.table().op(byte).map(|op| (op.name().to_string(), byte as u64)))
-            .collect();
+        return vm.table().ids().map(|(id, op)| (op.name().to_string(), id as u64)).collect();
     }
 
     let Some(way) = way(vm, kind) else { return Vec::new() };

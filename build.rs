@@ -46,7 +46,7 @@ fn parse_ops(src: &str) -> HashMap<String, String> {
 
 struct Codes<'a> {
     by_byte: Vec<Option<&'a str>>,
-    by_op: Vec<(&'a str, u8)>,
+    by_op: Vec<(&'a str, u16)>,
 }
 
 impl<'a> Codes<'a> {
@@ -61,8 +61,34 @@ impl<'a> Codes<'a> {
             if let (Some(op), Ok(byte)) = (ops.get(name), u8::try_from(num)) {
                 codes.by_byte[byte as usize].get_or_insert(op);
                 if seen.insert(op) {
-                    codes.by_op.push((op, byte));
+                    codes.by_op.push((op, byte as u16));
                 }
+            }
+        }
+
+        codes
+    }
+
+    fn listed(text: &str, ops: &'a HashMap<String, String>) -> Codes<'a> {
+        let mut codes = Codes {
+            by_byte: vec![None; 0x2000],
+            by_op: Vec::new(),
+        };
+
+        for line in text.lines().filter(|line| !line.starts_with('#')) {
+            let mut words = line.split_ascii_whitespace();
+            let Some(op) = words.next().and_then(|name| ops.get(name)) else {
+                continue;
+            };
+
+            let ids: Vec<u16> = words
+                .filter_map(|id| u16::from_str_radix(id.trim_start_matches("0x"), 16).ok())
+                .collect();
+
+            codes.by_op.extend(ids.first().map(|id| (op.as_str(), *id)));
+
+            for id in ids {
+                codes.by_byte[id as usize].get_or_insert(op);
             }
         }
 
@@ -386,11 +412,26 @@ fn main() {
         let codes = data(root, name);
         let codes = Codes::of(&codes, &acts_ops);
         let _ = writeln!(jup_gen, "static {ident}: Table = Table {{");
-        let _ = writeln!(jup_gen, "    byte: build_op_map({}),", codes.by_op());
-        let _ = writeln!(jup_gen, "    op: {},", codes.by_byte());
+        let _ = writeln!(jup_gen, "    id: build_op_map({}),", codes.by_op());
+        let _ = writeln!(jup_gen, "    op: &{},", codes.by_byte());
         let _ = writeln!(jup_gen, "}};");
         let _ = writeln!(jup_gen, "pub fn {fn_name}() -> &'static Table {{ &{ident} }}");
     }
+
+    let codes = data(root, "t9_38_code");
+    let codes = Codes::listed(&codes, &acts_ops);
+    let _ = writeln!(
+        jup_gen,
+        "static T9_OPS: [Option<Op>; {}] = {};",
+        codes.by_byte.len(),
+        codes.by_byte()
+    );
+
+    let _ = writeln!(jup_gen, "static T9: Table = Table {{");
+    let _ = writeln!(jup_gen, "    id: build_op_map({}),", codes.by_op());
+    let _ = writeln!(jup_gen, "    op: &T9_OPS,");
+    let _ = writeln!(jup_gen, "}};");
+    let _ = writeln!(jup_gen, "pub fn t9() -> &'static Table {{ &T9 }}");
 
     fs::write(out_dir.join("jup_opcode_gen.rs"), jup_gen).unwrap();
 }

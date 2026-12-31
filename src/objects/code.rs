@@ -30,10 +30,10 @@ fn align(at: usize, n: usize) -> usize {
 fn call_ops(flags: u8) -> &'static [Op] {
     match flags & 0xF {
         0x1 => &[Op::GetResolveFunction, Op::GetFunction],
-        0x2 => &[Op::ScriptFunctionCall],
+        0x2 => &[Op::ScriptFunctionCall, Op::CallBuiltinFunction],
         0x3 => &[Op::ScriptThreadCall],
         0x4 => &[Op::ScriptThreadCallEndOn],
-        0x5 => &[Op::ScriptMethodCall],
+        0x5 => &[Op::ScriptMethodCall, Op::CallBuiltinMethod],
         0x6 => &[Op::ScriptMethodThreadCall],
         0x7 => &[Op::ScriptMethodThreadCallEndOn],
         _ => &[],

@@ -8,6 +8,7 @@
 - Adds the names of mwiii's & black ops 6 and 7's builtins to the workspace
 - Adds `mwiii_sp`, mwiii's campaign, which has a vm of its own
 - Adds modern warfare 4: `mw4`, and `mw4_1b` & `mw4_1a` for the versions before it. Its beta is `bo7`
+- Adds black ops cold war: `t9`, which compiles to the bytes acts gives, for scripts and client scripts, and decompiles to text that compiles again
 - Adds `--names` to `decompile` & `zone`, which shows the names of a `.cdb`, like hashes101 for black ops 7, or a text file
 - Names 402 more of black ops 7's builtins, from hashes101 by hey101 & jacksonvey
 - Adds `case #text"...":`, a text by itself or by its hash, which compiles to a switch like the game's own, for mwiii & black ops 6 and 7
@@ -34,6 +35,7 @@
 - Needs rust 1.101 or later to build
 - Keeps paths of the build machine out of the exe and the C library
 - Defines `IW5`, `S1` and the like in an iw script of that game, so they can't be used as names
+- Fixes `a.( b )`, a field named by a variable, decompiling as `a.b`
 - Fixes a `thread` breaking at its first `wait` in the game, for mwiii
 - Fixes calls by path not finding an mwiii script in the game unless it has a `#file`
 - Fixes `#"name"` compiling to another hash than the game's for half of all names, for mwiii

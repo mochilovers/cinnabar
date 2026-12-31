@@ -486,7 +486,7 @@ fn foreach_t8(ctx: &Ctx, stmts: &[Stmt], i: usize) -> Option<Each> {
 
     let refs = ctx.refs.get(&key).copied().unwrap_or(0);
     let used = match t9 {
-        true => refs > 1,
+        true => refs > 1 || ctx.temps.acts && !ctx.temps.is_rnd(key),
         false => refs > 5,
     };
 

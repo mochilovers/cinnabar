@@ -46,6 +46,7 @@ mwiii is ported from acts. Paths below are under `src/core/acts/tools/gsc/` unle
 | hashes | `src/jup/hash.rs` | `src/core/shared/utils/hash_mini.hpp`, `gsc_opcodes.cpp` (`VmInfo::HashField`); crc-32 is the `crc32fast` crate |
 | opcodes | `src/jup/opcode.rs` | `opcodes/gsc_opcodes_jup_8b.hpp`, `opcodes/gsc_opcodes_jup_8a.hpp`, `opcodes/gsc_opcodes_t10_14.hpp`, `opcodes/gsc_opcodes_sat_1a.hpp` |
 | each vm's choices | `src/jup/vm.rs` | `vm/gsc_vm_jup.hpp`, `vm/gsc_vm_t10.hpp`, `vm/gsc_vm_sat.hpp`, `data/gsc_data_t10.hpp`, `RegisterVM` in each map |
+| cold war's object | `src/jup/t9.rs` | `vm/gsc_vm_t9.hpp`, `data/gsc_data_t9.hpp`, `compiler/gsc_compiler.cpp` |
 | listing | `src/jup/disassembler.rs` | none; it reads back what the writer writes |
 | decompiler | `src/acts/asm.rs`, `src/acts/blocks.rs`, `src/acts/node.rs`, `src/acts/write.rs` | `decompiler/gsc_decompiler_asm.cpp`, `gsc_decompiler_opcodes.cpp`, `gsc_decompiler_asm_nodes.hpp`, `gsc_decompiler.cpp` |
 | decompiler's input | `src/acts/ir.rs`, `src/acts/opcode.rs` | `gsc_opcodes.hpp` (`OPCode`), `decompiler/gsc_decompiler_object.cpp` |
@@ -192,7 +193,7 @@ python3 tools/hash_list.py <hashes101-bo7.cdb>
 - a lua decompiler (acts has none), luajit 2.0's bytecode; zstd, oodle's other codecs and fastfile patches (acts'
   bdiff); a fastfile's assets past its scripts
 - from acts: its other vms (black ops 2, the t10 family but black ops 6's 14, the sat family but black ops 7's 1a), its new ast compiler (`--ast`), the string decryption of black ops 4 and cold war (`decryptutils`), acts' own
-  debug data (`GSC_ACTS_DEBUG`), client scripts (`.csc`), several inputs in one `.gscc`, `--detour`, the debug file of
+  debug data (`GSC_ACTS_DEBUG`), client scripts (`.csc`) for any game but cold war, several inputs in one `.gscc`, `--detour`, the debug file of
   `-d`, `--crc`, `--obfuscate`, `--define-as-constxpr` and `--mod-tool`, which `gscc -g mwiii --name` doesn't use
 
 ## Last compared

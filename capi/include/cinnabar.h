@@ -178,6 +178,8 @@ typedef struct cinnabar_entry
 
 #define CINNABAR_MW4_1A 19
 
+#define CINNABAR_T9 20
+
 #define CINNABAR_FUNCTION 1
 
 #define CINNABAR_METHOD 2

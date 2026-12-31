@@ -3,7 +3,7 @@ use std::collections::BTreeSet;
 use std::fmt;
 
 use crate::FxMap;
-use crate::acts::ir::{AUTOEXEC, EVENT, PRIVATE, VAR_VARIADIC, VE};
+use crate::acts::ir::{AUTOEXEC, EVENT, PRIVATE, VAR_ARRAY_REF, VAR_T9_REF, VAR_VARIADIC, VE};
 use crate::encoding::{held_bytes, read_encstr};
 use crate::fault::Pos;
 use crate::names::Heard;
@@ -14,7 +14,7 @@ use super::ast::*;
 use super::lexer::{Said, T, Token};
 use super::opcode::{CASE_ASSET, CASE_DEFAULT, CASE_DVAR, CASE_HASH, CASE_INT, CASE_TAG, CASE_TEXT, NO_CASE, Op};
 use super::order::Ordered;
-use super::vm::{Hasher, OpFunc, RETURN_VALUE, SELF_PARAM, UNPACK, USE_COUNT, USE_PRE_SCRIPT_CALL, Vm};
+use super::vm::{HASH_PARAM, Hasher, OpFunc, RETURN_VALUE, SELF_PARAM, UNPACK, USE_COUNT, USE_PRE_SCRIPT_CALL, Vm};
 use super::{hash, names};
 
 pub const CLASS_VTABLE: u8 = 0x86;
@@ -91,13 +91,26 @@ pub enum Node {
     Hash(Op, u64),
     Raw(Val),
     RawOp(u16),
-    Call { op: Op, flags: u32, params: u8 },
+    Call {
+        op: Op,
+        flags: u32,
+        params: u8,
+        ns: u64,
+        name: u64,
+    },
+    Global(Op),
     Var(Op, usize),
-    Locals { params: usize },
+    Locals {
+        params: usize,
+    },
     Jump(Op, u32),
     Switch(u32),
     Cases(Vec<TableCase>),
-    Lazy,
+    Lazy {
+        ns: u64,
+        name: u64,
+        path: u64,
+    },
 }
 
 #[derive(Clone, Debug)]
@@ -168,6 +181,10 @@ impl Func {
         self.labels - 1
     }
 
+    pub fn label_count(&self) -> usize {
+        self.labels as usize
+    }
+
     pub fn add(&mut self, pos: Pos, node: Node) {
         self.nodes.push(Placed { node, pos, link: None });
     }
@@ -210,6 +227,11 @@ impl Func {
 
     fn find_var(&self, name: &str) -> Option<usize> {
         self.vars.iter().position(|v| v == name)
+    }
+
+    fn op(&mut self, pos: Pos, var: usize, op: Op) {
+        self.add(pos, Node::Var(Op::EvalLocalVariableCached, var));
+        self.add(pos, Node::Op(op));
     }
 
     fn register(&mut self, name: &str, existing: bool) -> Result<usize, String> {
@@ -281,6 +303,7 @@ pub struct Unit<'a> {
     pub exports: Ordered<u64, Func>,
     pub strings: Ordered<Cow<'a, [u8]>, Str>,
     pub animtrees: Ordered<Text, Tree<'a>>,
+    pub globals: Ordered<&'static str, Vec<u32>>,
     pub imports: Ordered<(u64, u64), Vec<Import>>,
     pub import_pos: FxMap<(u64, u64), Pos>,
     constexprs: FxMap<u64, &'a Expr<'a>>,
@@ -457,6 +480,7 @@ impl<'a> Unit<'a> {
             exports: Ordered::new(),
             strings: Ordered::new(),
             animtrees: Ordered::new(),
+            globals: Ordered::new(),
             imports: Ordered::new(),
             import_pos: FxMap::default(),
             constexprs: FxMap::default(),
@@ -528,6 +552,19 @@ impl<'a> Unit<'a> {
         f.add_linked(pos, Node::Data(op, Val::U32(0x12345678)), link);
     }
 
+    pub fn global_node(&mut self, f: &mut Func, pos: Pos, name: &'static str, op: Op) {
+        if !self.vm.aligned() {
+            f.add(pos, Node::Op(op));
+
+            return;
+        }
+
+        let link = self.link();
+        let (i, _) = self.globals.entry(name, hash::std_hash(name.as_bytes()), Vec::new);
+        self.globals.at_mut(i).push(link);
+        f.add_linked(pos, Node::Global(op), link);
+    }
+
     fn add_import(&mut self, ns: u64, name: u64, params: usize, mut flags: u8, pos: Pos) -> u32 {
         let link = self.link();
         let getter = flags & 0xF == FUNC_METHOD;
@@ -576,6 +613,8 @@ impl<'a> Unit<'a> {
             op: Op::GetResolveFunction,
             flags: FCF_GETTER,
             params: 0,
+            ns: 0,
+            name: 0,
         };
 
         f.add_linked(pos, node, link);
@@ -729,9 +768,26 @@ impl<'a> Unit<'a> {
             return false;
         }
 
-        self.error(class.pos, "can't find classes global variable, does this vm support classes?");
+        let Some((classes, ..)) = global(self.vm, "classes") else {
+            self.error(class.pos, "can't find classes global variable, does this vm support classes?");
 
-        false
+            return false;
+        };
+
+        let mut f = Func::new(hashed, self.current_ns, self.file_ns);
+        f.flags = CLASS_VTABLE;
+        f.add(class.pos, Node::Locals { params: 0 });
+        f.add(class.pos, Node::Op(Op::PreScriptCall));
+        self.builtin_call(&mut f, class.pos, "spawnstruct", 0);
+        f.add(class.pos, Node::Op(Op::GetZero));
+        self.global_node(&mut f, class.pos, classes, Op::T9EvalFieldVariableFromGlobalObject);
+        f.add(class.pos, Node::Raw(Val::U32(hashed as u32)));
+        f.add(class.pos, Node::Op(Op::T9SetVariableFieldFromEvalArrayRef));
+        f.add(class.pos, Node::Op(Op::End));
+        let (index, _) = self.exports.entry(hashed, u64_hash(hashed), || Func::new(hashed, 0, 0));
+        *self.exports.at_mut(index) = f;
+
+        !class.parents && class.vars.len() < 2
     }
 
     pub fn function(&mut self, func: &Function<'a>, force: u8) -> Option<u64> {
@@ -796,7 +852,7 @@ impl<'a> Unit<'a> {
                 return None;
             }
 
-            let (name, name_pos, default) = match param {
+            let (name, name_pos, default, flags) = match param {
                 Param::Vararg { pos } => {
                     after_vararg = true;
                     if !self.vm.vararg {
@@ -812,24 +868,26 @@ impl<'a> Unit<'a> {
                     continue;
                 }
                 Param::Plain {
-                    pos, modifier: Some(m), ..
-                } => {
-                    let shown = match m {
-                        T::Star => "*",
-                        _ => "&",
-                    };
-
-                    self.error(*pos, format!("modifier not available for this vm: {shown}"));
-
-                    return None;
-                }
-                Param::Plain {
-                    modifier: None,
+                    pos,
+                    modifier,
                     name,
                     name_pos,
                     default,
-                    ..
-                } => (name, name_pos, default),
+                } => {
+                    let (shown, flags) = match modifier {
+                        None => ("", 0),
+                        Some(T::Star) => ("*", VAR_T9_REF),
+                        Some(_) => ("&", VAR_ARRAY_REF),
+                    };
+
+                    if flags != 0 && !self.vm.table().has(Op::T9GetVarRef) {
+                        self.error(*pos, format!("modifier not available for this vm: {shown}"));
+
+                        return None;
+                    }
+
+                    (name, name_pos, default, flags)
+                }
             };
 
             f.params = f.params.wrapping_add(1);
@@ -842,9 +900,17 @@ impl<'a> Unit<'a> {
                 }
             };
 
+            f.var_flags[var] = flags;
+
             if let Some(default) = default {
                 let after = f.label();
-                f.jump_defined(default.pos, var, Op::JumpOnTrue, after);
+                match self.vm.table().has(Op::EvalLocalVariableDefined) {
+                    true => {
+                        f.add(default.pos, Node::Var(Op::EvalLocalVariableDefined, var));
+                        f.add(default.pos, Node::Jump(Op::JumpOnTrue, after));
+                    }
+                    false => f.jump_defined(default.pos, var, Op::JumpOnTrue, after),
+                }
 
                 if !self.value(&mut f, default, true) {
                     self.error(default.pos, format!("can't create expression node for variable {name}"));
@@ -916,7 +982,11 @@ impl<'a> Unit<'a> {
 
     fn vararg(&mut self, f: &mut Func, pos: Pos) -> bool {
         f.flags |= VE;
-        for (name, flags) in [("vararg", VAR_VARIADIC), ("varargcount", 0)] {
+        let counted = !self.vm.aligned();
+        for (name, flags) in [("vararg", VAR_VARIADIC), ("varargcount", 0)]
+            .into_iter()
+            .take(1 + usize::from(counted))
+        {
             if f.params == u8::MAX {
                 self.error(pos, format!("can't register param '{name}': too many params"));
 
@@ -1113,6 +1183,10 @@ impl<'a> Unit<'a> {
 
         let mut ok = self.value(f, array, true);
         let at = array.pos;
+        if self.vm.table().has(Op::T9IteratorKey) {
+            return self.iterate(f, pos, at, [arr, k, v], body) && ok;
+        }
+
         f.add(at, Node::Var(Op::SetLocalVariableCached, arr));
         f.add(at, Node::Op(Op::PreScriptCall));
         f.add(at, Node::Var(Op::EvalLocalVariableCached, arr));
@@ -1143,6 +1217,39 @@ impl<'a> Unit<'a> {
         ok
     }
 
+    // GOHF_FOREACH_TYPE_T9
+    fn iterate(&mut self, f: &mut Func, pos: Pos, at: Pos, [arr, k, v]: [usize; 3], body: &Stmt<'a>) -> bool {
+        let Some(next) = self.made(pos, f.register_rnd(), "error when registering foreach next variable") else {
+            return false;
+        };
+
+        let Some(iterator) = self.made(pos, f.register_rnd(), "error when registering foreach iterator variable") else {
+            return false;
+        };
+
+        f.store(at, arr);
+        f.op(at, arr, Op::FirstArrayKey);
+        f.add(at, Node::Var(Op::SetLocalVariableCached, iterator));
+
+        let (brk, cont, it) = (f.label(), f.label(), f.label());
+        f.add(at, Node::Label(it));
+        f.jump_defined(at, iterator, Op::JumpOnFalse, brk);
+
+        for (op, var) in [(Op::T9IteratorKey, k), (Op::T9IteratorVal, v), (Op::T9IteratorNext, next)] {
+            f.op(at, iterator, op);
+            f.add(at, Node::Var(Op::SetLocalVariableCached, var));
+        }
+
+        let ok = self.loop_body(f, body, brk, cont);
+        f.add(body.pos, Node::Label(cont));
+        f.add(body.pos, Node::Var(Op::EvalLocalVariableCached, next));
+        f.store(body.pos, iterator);
+        f.add(body.pos, Node::Jump(Op::Jump, it));
+        f.add(body.pos, Node::Label(brk));
+
+        ok
+    }
+
     fn builtin_call(&mut self, f: &mut Func, pos: Pos, name: &str, params: usize) {
         let hashed = self.field_hash(name);
         let link = self.add_import(self.current_ns, hashed, params, FUNCTION | GET_CALL, pos);
@@ -1152,6 +1259,8 @@ impl<'a> Unit<'a> {
                 op: Op::CallBuiltinFunction,
                 flags: 0,
                 params: params as u8,
+                ns: self.current_ns,
+                name: hashed,
             },
             link,
         );
@@ -1387,7 +1496,7 @@ impl<'a> Unit<'a> {
                     return false;
                 }
 
-                if v > 0xFF {
+                if v > if self.vm.aligned() { 0xFFFF } else { 0xFF } {
                     self.error(pos, "invalid devop value (too large)");
 
                     return false;
@@ -1623,8 +1732,8 @@ impl<'a> Unit<'a> {
             return true;
         }
 
-        if let Some((_, op, _)) = global(self.vm, name) {
-            f.add(pos, Node::Op(op));
+        if let Some((global_name, op, _)) = global(self.vm, name) {
+            self.global_node(f, pos, global_name, op);
 
             return true;
         }
@@ -1651,10 +1760,15 @@ impl<'a> Unit<'a> {
     fn hash_node(&mut self, f: &mut Func, pos: Pos, kind: u8, sub: &[u8], text: &str) -> bool {
         let (op, size, hasher): (Op, usize, Hasher) = match map_hash_type(kind) {
             b'x' => (Op::GetHash, 8, self.vm.hash),
+            b's' => (self.vm.scr.0, 8, self.vm.scr.1),
+            _ if self.vm.aligned() => {
+                self.error(pos, format!("hash type not available for this vm: {text}"));
+
+                return false;
+            }
             b'd' => (Op::IwGetDVarHash, 8, hash::iw_dvar),
             b'a' => (Op::IwGetResourceHash, 8, hash::iw_asset),
             b't' => (Op::IwGetTagHash, 4, hash::x32),
-            b's' => (self.vm.scr.0, 8, self.vm.scr.1),
             b'o' if self.vm.table().has(Op::SatGetOmnVarHash) => (Op::SatGetOmnVarHash, 8, hash::t10_omnvar),
             TEXT_HASH => {
                 self.error(pos, format!("{text} is only for a case"));
@@ -1819,7 +1933,15 @@ impl<'a> Unit<'a> {
                 f.add(pos, Node::Hash(Op::GetObjectType, hashed));
                 f.add(pos, Node::Op(Op::ClassFunctionCall));
                 f.add(pos, Node::Raw(Val::U8(0)));
-                f.add(pos, Node::Raw(Val::U64(self.vm.field("__constructor"))));
+                let constructor = self.vm.field("__constructor");
+                f.add(
+                    pos,
+                    Node::Raw(match self.vm.aligned() {
+                        true => Val::U32(constructor as u32),
+                        false => Val::U64(constructor),
+                    }),
+                );
+
                 f.add(pos, Node::Op(Op::DecTop));
 
                 true
@@ -1956,10 +2078,21 @@ impl<'a> Unit<'a> {
                     }
 
                     let text = self.text(k);
-                    match unique_terminal(k) {
-                        Some(E::ScrHash(_)) => {
-                            let hashed = self.field_hash(text.get(1..).unwrap_or(""));
-                            f.add(v.pos, Node::Hash(Op::IwAddToStruct, hashed));
+                    let named = matches!(unique_terminal(k), Some(E::ScrHash(_)));
+                    let hashed = self.field_hash(text.get(1..).unwrap_or(""));
+                    match self.vm.table().has(Op::IwAddToStruct) {
+                        true if named => f.add(v.pos, Node::Hash(Op::IwAddToStruct, hashed)),
+                        false if named => {
+                            f.add(v.pos, Node::Data(Op::GetHash, Val::U64(hashed)));
+                            f.add(v.pos, Node::Op(Op::AddToStruct));
+                        }
+                        false => {
+                            if !self.value(f, k, true) {
+                                ok = false;
+                            }
+
+                            f.add(k.pos, Node::Op(Op::CastCanon));
+                            f.add(v.pos, Node::Op(Op::AddToStruct));
                         }
                         _ => {
                             self.error(k.pos, format!("structure names in this vm should be hashes: {text}"));
@@ -1969,6 +2102,13 @@ impl<'a> Unit<'a> {
                 }
 
                 return ok;
+            }
+            E::FuncRef { ns: None, name }
+                if self.vm.table().has(Op::T9GetVarRef)
+                    && let Some(var) = f.find_var(name) =>
+            {
+                f.add(pos, Node::Var(Op::EvalLocalVariableRefCached, var));
+                f.add(pos, Node::Op(Op::T9GetVarRef));
             }
             E::FuncRef { ns, name } => {
                 let (nsp, flags) = match ns {
@@ -1982,6 +2122,11 @@ impl<'a> Unit<'a> {
 
                 let func = self.named_hash(name);
                 self.getter(f, pos, nsp, func, flags);
+            }
+            E::BuiltinRef { .. } if self.vm.aligned() => {
+                self.error(pos, "builtin references are not available for this vm");
+
+                return false;
             }
             E::BuiltinRef { name, method } => {
                 let func = self.named_hash(name);
@@ -2002,7 +2147,15 @@ impl<'a> Unit<'a> {
 
                 f.add(pos, Node::Op(Op::T9GetVarRef));
             }
-            E::LazyRef => f.add(pos, Node::Lazy),
+            E::LazyRef { ns, path, name } => {
+                let node = Node::Lazy {
+                    ns: self.field_hash(ns),
+                    name: self.field_hash(name),
+                    path: (self.vm.path)(path),
+                };
+
+                f.add(pos, node);
+            }
             _ => {
                 let text = self.text(e);
                 self.error(pos, format!("unhandled terminal: {text}"));
@@ -2030,6 +2183,27 @@ impl<'a> Unit<'a> {
 
         let floats: Vec<f32> = parts.iter().map(|part| self.float_value(part)).collect();
         if !floats.iter().any(|v| v.is_nan()) {
+            let mut floats = floats;
+            if self.vm.table().has(Op::VectorConstant)
+                && let [x, y, z] = floats.as_mut_slice()
+            {
+                let common = const_vector_common(x, y, z).filter(|_| self.vm.table().has(Op::VectorScale));
+                if let Some(flags) = const_vector_flags(*x, *y, *z) {
+                    if let Some(common) = common {
+                        f.add(pos, Node::Data(Op::GetFloat, Val::F32(common)));
+                    }
+
+                    f.add(pos, Node::Op(Op::VectorConstant));
+                    f.add(pos, Node::Raw(Val::U8(flags)));
+
+                    if common.is_some() {
+                        f.add(pos, Node::Op(Op::VectorScale));
+                    }
+
+                    return true;
+                }
+            }
+
             f.add(pos, Node::Op(known));
             for v in floats {
                 f.add(pos, Node::Raw(Val::F32(v)));
@@ -2201,6 +2375,13 @@ impl<'a> Unit<'a> {
 
         let named = |n: &str| type_name.eq_ignore_ascii_case(n);
 
+        if named("true") && !self.vm.table().has(Op::IwIsTrue) {
+            f.add(pos, number_node(self.vm, 1));
+            f.add(pos, Node::Op(if not { Op::SuperNotEqual } else { Op::SuperEqual }));
+
+            return true;
+        }
+
         if named("undefined") || named("defined") || named("true") {
             f.add(pos, Node::Op(if named("true") { Op::IwIsTrue } else { Op::IsDefined }));
             if not != named("undefined") {
@@ -2233,7 +2414,8 @@ impl<'a> Unit<'a> {
             return true;
         }
 
-        let Some(datatype) = self.vm.datatypes.iter().find(|d| named(d)) else {
+        let pointer = named("function") && self.vm.aligned();
+        let Some(datatype) = self.vm.datatypes.iter().find(|d| named(d) || pointer && **d == "functionptr") else {
             self.error(pos, format!("can't find datatype '{type_name}' for this vm"));
 
             return false;
@@ -2283,8 +2465,15 @@ impl<'a> Unit<'a> {
             return;
         }
 
+        let hashed = self.field_hash(name);
+        if self.vm.table().has(Op::CastAndEvalFieldVariable) {
+            f.add(at, Node::Hash(Op::CastAndEvalFieldVariable, hashed));
+
+            return;
+        }
+
         f.cast_object(pos);
-        f.add(at, Node::Hash(Op::EvalFieldVariable, self.field_hash(name)));
+        f.add(at, Node::Hash(Op::EvalFieldVariable, hashed));
     }
 
     fn safe_field_value(&mut self, f: &mut Func, pos: Pos, object: &Expr<'a>, field: &Field<'a>) -> bool {
@@ -2347,7 +2536,7 @@ impl<'a> Unit<'a> {
                 if let Some((global_name, _, reference)) = global(self.vm, name) {
                     return match reference {
                         Some(op) => {
-                            f.add(pos, Node::Op(op));
+                            self.global_node(f, pos, global_name, op);
 
                             true
                         }
@@ -2456,7 +2645,13 @@ impl<'a> Unit<'a> {
         let mut func_hash = 0u64;
         let mut pointer: Option<&Expr<'a>> = None;
         let mut dev_end: Option<u32> = None;
+        let mut hook: Option<u64> = None;
         match &c.target {
+            Target::Builtin(_) if self.vm.aligned() => {
+                self.error(c.target_pos, "builtin calls are not available for this vm");
+
+                return false;
+            }
             Target::Name { ns: None, name } | Target::Builtin(name) => {
                 engine = matches!(c.target, Target::Builtin(_));
                 func_ns = self.current_ns;
@@ -2496,9 +2691,16 @@ impl<'a> Unit<'a> {
                     import_flags |= ACTS_USE_FULL_NAMESPACE;
                     func_ns = nsp;
                 } else if ns.eq_ignore_ascii_case("compiler") {
-                    self.error(c.args_pos, "no compiler:: function hook name defined for this vm");
+                    let Some(name) = self.vm.compiler_hook else {
+                        self.error(c.args_pos, "no compiler:: function hook name defined for this vm");
 
-                    return false;
+                        return false;
+                    };
+
+                    hook = Some(func_hash);
+                    import_flags |= GET_CALL;
+                    func_ns = self.current_ns;
+                    func_hash = self.field_hash(name);
                 } else {
                     func_ns = self.field_hash(ns);
                 }
@@ -2514,7 +2716,7 @@ impl<'a> Unit<'a> {
                     return false;
                 }
 
-                self.field_hash(name);
+                func_hash = self.field_hash(name);
                 pointer = Some(p);
                 flags |= FCF_POINTER_CLASS | FCF_POINTER;
             }
@@ -2522,7 +2724,11 @@ impl<'a> Unit<'a> {
 
         f.add(pos, Node::Op(Op::PreScriptCall));
         let param_error = !self.args(f, &c.args);
-        let count = c.args.len();
+        let count = c.args.len() + usize::from(hook.is_some());
+        if let Some(hook) = hook {
+            f.add(c.target_pos, number_node(self.vm, hook as i64));
+        }
+
         if let Some(caller) = &c.caller
             && !self.value(f, caller, true)
         {
@@ -2584,6 +2790,8 @@ impl<'a> Unit<'a> {
                     op,
                     flags,
                     params: count as u8,
+                    ns: func_ns,
+                    name: func_hash,
                 },
             );
         } else {
@@ -2616,6 +2824,8 @@ impl<'a> Unit<'a> {
                     op,
                     flags,
                     params: count as u8,
+                    ns: func_ns,
+                    name: func_hash,
                 },
                 link,
             );
@@ -2631,6 +2841,25 @@ impl<'a> Unit<'a> {
         }
 
         true
+    }
+
+    // CompileObject::TryHashNodeValue
+    fn hash_value(&mut self, e: &Expr<'a>) -> Option<u64> {
+        let (kind, name) = match unique_terminal(e)? {
+            E::HashStr(text) => parse_hash(text),
+            E::Str(text) => (b'#', parse_string(text, 0)),
+            _ => return None,
+        };
+
+        let hasher = match map_hash_type(kind) {
+            b'x' => self.vm.hash,
+            b's' => self.vm.scr.1,
+            _ => return None,
+        };
+
+        let hashed = hash::pattern(&name).unwrap_or_else(|| hasher(&name));
+
+        Some(hashed)
     }
 
     fn is_flat_args(&self, e: &Expr<'a>) -> bool {
@@ -2670,7 +2899,26 @@ impl<'a> Unit<'a> {
         }
 
         let mut param_error = false;
-        let count = c.args.len();
+        let mut args = c.args.as_slice();
+        let mut event = None;
+        if op.has(HASH_PARAM) {
+            let Some((first, rest)) = args.split_first() else {
+                self.error(at, bad("needs to have at least one param"));
+
+                return false;
+            };
+
+            let Some(hashed) = self.hash_value(first) else {
+                self.error(at, bad("should start with a valid hash param"));
+
+                return false;
+            };
+
+            event = Some(hashed);
+            args = rest;
+        }
+
+        let count = args.len();
         let unpack = op.has(UNPACK);
         if unpack {
             if express {
@@ -2693,7 +2941,7 @@ impl<'a> Unit<'a> {
                 }
             }
         } else {
-            param_error = !self.args(f, &c.args);
+            param_error = !self.args(f, args);
         }
 
         if let Some(caller) = &c.caller
@@ -2733,6 +2981,10 @@ impl<'a> Unit<'a> {
             f.add(pos, Node::Raw(Val::U8(count as u8)));
         }
 
+        if let Some(event) = event {
+            f.add(pos, Node::Raw(Val::U64(event)));
+        }
+
         if op.op == Op::IwWaitTillMatch {
             f.add(pos, Node::Raw(Val::U8(count as u8 - 1)));
             f.add(pos, Node::Op(Op::WaitTillMatch2));
@@ -2758,6 +3010,47 @@ impl<'a> Unit<'a> {
 
         true
     }
+}
+
+// FindConstVectorCommon
+fn const_vector_common(x: &mut f32, y: &mut f32, z: &mut f32) -> Option<f32> {
+    let mut common = *x;
+    for part in [*y, *z] {
+        if part == 0.0 {
+            continue;
+        }
+
+        if common == 0.0 {
+            common = part;
+        } else if part != common && part != -common {
+            return None;
+        }
+    }
+
+    if common == 0.0 || common.abs() == 1.0 {
+        return None;
+    }
+
+    let common = common.abs();
+    *x /= common;
+    *y /= common;
+    *z /= common;
+
+    Some(common)
+}
+
+// ToConstVectorFlags
+fn const_vector_flags(x: f32, y: f32, z: f32) -> Option<u8> {
+    [x, y, z].into_iter().try_fold(0, |flags, part| {
+        let flag = match part {
+            0.0 => 0,
+            -1.0 => 1,
+            1.0 => 2,
+            _ => return None,
+        };
+
+        Some(flags << 2 | flag)
+    })
 }
 
 // FunctionObject::FoldLocalVariableSets

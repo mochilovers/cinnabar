@@ -21,10 +21,12 @@ use super::{hash, names};
 pub fn cached_temps(vm: &Vm) -> &'static Temps {
     static JUP_TEMPS: OnceLock<Temps> = OnceLock::new();
     static T10_TEMPS: OnceLock<Temps> = OnceLock::new();
+    static T9_TEMPS: OnceLock<Temps> = OnceLock::new();
 
     match vm.layout {
         Layout::Jup => JUP_TEMPS.get_or_init(|| temps(vm)),
         Layout::T10 => T10_TEMPS.get_or_init(|| temps(vm)),
+        Layout::T9 => T9_TEMPS.get_or_init(|| temps(vm)),
     }
 }
 
@@ -33,6 +35,7 @@ pub fn temps(vm: &Vm) -> Temps {
     datatypes.dedup();
 
     Temps {
+        acts: true,
         tmp: vm.field("$$tmp"),
         rnd: (0..256).map(|n| vm.field(&format!("$$v{n:x}"))).collect(),
         each_keys: (0..512).map(|n| vm.field(&format!("__k{}", 2 * n))).collect(),
@@ -41,11 +44,15 @@ pub fn temps(vm: &Vm) -> Temps {
         getarraykeys: vm.field("getarraykeys"),
         dev_calls: vm.dev_calls.to_vec(),
         datatypes: datatypes.iter().map(|d| (vm.field(&format!("is{d}")), *d)).collect(),
-        known: match vm.vararg {
-            true => ["vararg", "varargcount"].iter().map(|n| (vm.field(n), *n)).collect(),
-            false => Vec::new(),
-        },
+        known: known(vm),
     }
+}
+
+pub fn known(vm: &Vm) -> Vec<(u64, &'static str)> {
+    let globals = vm.globals.iter().filter(|_| vm.aligned()).map(|global| global.1);
+    let varargs = ["vararg", "varargcount"].into_iter().filter(|_| vm.vararg);
+
+    globals.chain(varargs).map(|name| (vm.field(name), name)).collect()
 }
 
 fn qualified(script: &Script) -> Vec<bool> {
@@ -332,17 +339,17 @@ fn to_ir(script: &Script, dev_text: &[Vec<u8>], texts: &CaseTexts, known: Heard)
     })
 }
 
-fn includes(script: &Script, known: Heard) -> Option<Vec<(String, Option<String>)>> {
-    let names = Names::of(script.vm.ir, known);
-    let plain: Vec<String> = script.includes.iter().map(|h| names.tmp("script", *h)).collect();
+pub fn includes(vm: ir::Vm, includes: &[u64], known: Heard) -> Option<Vec<(String, Option<String>)>> {
+    let names = Names::of(vm, known);
+    let plain: Vec<String> = includes.iter().map(|h| names.tmp("script", *h)).collect();
     if plain.is_sorted() {
         return None;
     }
 
-    let paths: Vec<Option<String>> = script.includes.iter().map(|h| names.path(*h)).collect();
+    let paths: Vec<Option<String>> = includes.iter().map(|h| names.path(*h)).collect();
     let n = plain.len();
     let written = |from: usize| -> Vec<String> {
-        let each = script.includes.iter().enumerate();
+        let each = includes.iter().enumerate();
 
         each.map(|(i, h)| match i < from {
             true => format!("script_{}{h:x}", "0".repeat(n - i)),
@@ -379,7 +386,7 @@ pub fn decompile(bytes: &[u8], known: Heard) -> Result<String, String> {
     let plan = Plan {
         order,
         autoexec,
-        includes: includes(&script, known),
+        includes: includes(script.vm.ir, &script.includes, known),
     };
 
     write::script(&ir, cached_temps(script.vm), &plan, known)

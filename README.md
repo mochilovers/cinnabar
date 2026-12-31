@@ -8,7 +8,7 @@ A high-performance Call of Duty `.gsc` compiler and decompiler written in Rust.
 
 ## What it does
 
-- Compiles and decompiles GSC. Every game up to IW9 is based on [gsc-tool](https://github.com/xensik/gsc-tool). JUP, T10 (BO6), SAT (BO7) and IW10 (MW4) are based on [ates](https://github.com/ate47/atian-cod-tools). The compiled GSC is byte-identical to theirs, so it works in the games as expected.
+- Compiles and decompiles GSC. Every game up to IW9 is based on [gsc-tool](https://github.com/xensik/gsc-tool). T9 (Cold War), JUP, T10 (BO6), SAT (BO7) and IW10 (MW4) are based on [ates](https://github.com/ate47/atian-cod-tools). The compiled GSC is byte-identical to theirs, so it works in the games as expected.
 - Checks scripts for mistakes and gives the line and column of each one. It writes no files and is fast enough to run on every keystroke.
 - Takes scripts out of `.ff` fastfiles (no game files included).
 - Lists compiled lua (havok script and luajit), from the library.
@@ -60,11 +60,12 @@ A loader that runs `acts gscc` can run `cinnabar gscc` with the same arguments. 
 | vanguard | `s4` | ✅ | ✅ |
 | modern warfare ii (2022) | `iw9` | ✅ | ✅ |
 | modern warfare iii (2023) | `mwiii`, `mwiii_sp` (its campaign) | ✅ | ✅ |
+| black ops cold war | `t9` | ✅ | ✅ |
 | black ops 6 | `bo6`, `bo6_v1` | ✅ | ✅ |
 | black ops 7 | `bo7` | ✅ | ✅ |
 | modern warfare 4 (2026) | `mw4`, `mw4_1b` and `mw4_1a` (older versions), `bo7` (its beta) | ✅ | ✅ |
 
-⚠ T7, T8 and T9 support is planned. They can be decompiled now, but it may not work.
+⚠ T7 and T8 support is planned. They can be decompiled now, but it may not work.
 
 ## As a library
 

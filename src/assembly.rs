@@ -17,7 +17,7 @@ pub struct Routine {
 pub struct Instruction {
     pub offset: u32,
     pub size: u32,
-    pub opcode: u8,
+    pub opcode: u16,
     pub name: &'static str,
     pub line: u32,
     pub col: u32,

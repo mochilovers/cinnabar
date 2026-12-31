@@ -185,6 +185,16 @@ fn field_by(text: &str, scr: fn(&[u8]) -> u64) -> u64 {
     pattern(bytes).unwrap_or_else(|| scr(bytes))
 }
 
+// VmInfo::HashField
+pub fn t9_field(text: &str) -> u64 {
+    field_by(text, t89_scr)
+}
+
+// VmInfo::HashPath
+pub fn t9_path(text: &str) -> u64 {
+    field_by(text, hash64)
+}
+
 // VmInfo::HashPath
 pub fn path(text: &str) -> u64 {
     field_by(text, iw_asset)

@@ -48,6 +48,7 @@ pub struct Ctx<'a> {
 
 #[derive(Default)]
 pub struct Temps {
+    pub acts: bool,
     pub tmp: u64,
     pub rnd: FxSet<u64>,
     pub each_keys: FxSet<u64>,
@@ -64,6 +65,28 @@ impl Temps {
     pub fn is_rnd(&self, name: u64) -> bool {
         self.rnd.contains(&name)
     }
+}
+
+fn scaled(vector: &Node, factor: &Node) -> Option<Node> {
+    let (Node::Vector(parts), Node::Float(factor)) = (vector, factor) else {
+        return None;
+    };
+
+    if !factor.is_finite() || *factor <= 0.0 || *factor == 1.0 {
+        return None;
+    }
+
+    let parts: Option<Vec<f32>> = parts
+        .iter()
+        .map(|part| match part {
+            Node::Float(part) if matches!(*part, -1.0 | 0.0 | 1.0) => Some(part * factor),
+            _ => None,
+        })
+        .collect();
+
+    let parts = parts.filter(|parts| parts.iter().any(|part| *part != 0.0))?;
+
+    Some(Node::Vector(parts.into_iter().map(Node::Float).collect()))
 }
 
 const ERROR_VAR: u64 = 0x3d2d2d2d2d2d2d2d;
@@ -184,6 +207,13 @@ impl<'a> Ctx<'a> {
 
     fn push(&mut self, node: Node) {
         self.stack.push(node);
+    }
+
+    fn pop_name(&mut self) -> Node {
+        match self.pop() {
+            name @ Node::Var(_) => Node::Named(Rc::new(name)),
+            name => name,
+        }
     }
 
     fn pop(&mut self) -> Node {
@@ -543,7 +573,8 @@ impl<'a> Ctx<'a> {
             }
             (VectorScale, _) => {
                 let (vector, factor) = (self.pop(), self.pop());
-                self.push(Node::mult("vectorscale", MultKind::Statement, vec![vector, factor]));
+                let folded = scaled(&vector, &factor);
+                self.push(folded.unwrap_or_else(|| Node::mult("vectorscale", MultKind::Statement, vec![vector, factor])));
             }
             (GetHash | GetHash32, Arg::Hash(h)) => self.push(Node::hash(*h, "#")),
             (IwGetDVarHash, Arg::Hash(h)) => self.push(Node::hash(*h, "@")),
@@ -650,7 +681,7 @@ impl<'a> Ctx<'a> {
                 };
 
                 let value = self.pop();
-                let front = self.vm.adds_at_front();
+                let front = self.vm.adds_at_front() && !self.temps.acts;
                 match self.stack.last_mut() {
                     Some(Node::Array(items)) => match front {
                         true => items.insert(0, (key, value)),
@@ -684,7 +715,7 @@ impl<'a> Ctx<'a> {
                 };
 
                 let value = self.pop();
-                let front = self.vm.adds_at_front();
+                let front = self.vm.adds_at_front() && !self.temps.acts;
                 match self.stack.last_mut() {
                     Some(Node::Struct(items)) => match front {
                         true => items.insert(0, (key, value)),
@@ -715,7 +746,7 @@ impl<'a> Ctx<'a> {
             }
             (ClearFieldVariable | ClearFieldVariableOnStack | IwClearFieldVariableRef, arg) => {
                 let name = match (op, arg) {
-                    (ClearFieldVariableOnStack, _) => self.pop(),
+                    (ClearFieldVariableOnStack, _) => self.pop_name(),
                     (IwClearFieldVariableRef, Arg::Var(v)) => {
                         let v = self.var(*v);
                         self.assign(Node::Var(v), Node::Undefined);
@@ -769,11 +800,11 @@ impl<'a> Ctx<'a> {
             }
             (EvalFieldVariableRef, Arg::Hash(name)) => self.field = Some(Node::Access(Rc::new([self.object(), Node::Var(*name)]))),
             (EvalFieldVariableOnStack, _) => {
-                let name = self.pop();
+                let name = self.pop_name();
                 self.push(Node::Access(Rc::new([self.object(), name])));
             }
             (EvalFieldVariableOnStackRef, _) => {
-                let name = self.pop();
+                let name = self.pop_name();
                 self.field = Some(Node::Access(Rc::new([self.object(), name])));
             }
             (CastCanon, _) => {}
@@ -923,7 +954,10 @@ impl<'a> Ctx<'a> {
             }
             (T9GetVarRef, _) => self.push(Node::VarRef(Rc::new(self.field()))),
             (GetGlobal, Arg::Hash(name)) => self.push(Node::Var(*name)),
-            (GetGlobalObject, Arg::Hash(name)) => self.object = Some(Node::Var(*name)),
+            (GetGlobalObject, Arg::Hash(name)) => {
+                self.object = Some(Node::Var(*name));
+                self.field = self.object.clone();
+            }
             (IwGetLevel | IwGetGame | IwGetAnim | GetWorld | GetClasses, _) => {
                 let word = self.global_word(op);
                 self.push(word);

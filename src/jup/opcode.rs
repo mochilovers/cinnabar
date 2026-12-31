@@ -108,12 +108,12 @@ pub const CASE_ASSET: u8 = 6;
 pub const CASE_DVAR: u8 = 7;
 pub const NO_CASE: u64 = 0xddef_deff_deff_deff;
 
-const fn build_op_map(pairs: &[(Op, u8)]) -> [Option<u8>; Op::COUNT] {
+const fn build_op_map(pairs: &[(Op, u16)]) -> [Option<u16>; Op::COUNT] {
     let mut map = [None; Op::COUNT];
     let mut i = 0;
     while i < pairs.len() {
-        let (op, b) = pairs[i];
-        map[op as usize] = Some(b);
+        let (op, id) = pairs[i];
+        map[op as usize] = Some(id);
         i += 1;
     }
 
@@ -121,26 +121,35 @@ const fn build_op_map(pairs: &[(Op, u8)]) -> [Option<u8>; Op::COUNT] {
 }
 
 pub struct Table {
-    byte: [Option<u8>; Op::COUNT],
-    op: [Option<Op>; 256],
+    id: [Option<u16>; Op::COUNT],
+    op: &'static [Option<Op>],
 }
 
 include!(concat!(env!("OUT_DIR"), "/jup_opcode_gen.rs"));
 
 impl Table {
     #[inline]
+    pub fn id(&self, op: Op) -> Option<u16> {
+        self.id[op as usize]
+    }
+
+    #[inline]
     pub fn byte(&self, op: Op) -> Option<u8> {
-        self.byte[op as usize]
+        self.id(op).map(|id| id as u8)
     }
 
     #[inline]
     pub fn has(&self, op: Op) -> bool {
-        self.byte[op as usize].is_some()
+        self.id[op as usize].is_some()
     }
 
     #[inline]
-    pub fn op(&self, byte: u8) -> Option<Op> {
-        self.op[byte as usize]
+    pub fn op(&self, id: impl Into<u16>) -> Option<Op> {
+        self.op.get(id.into() as usize).copied().flatten()
+    }
+
+    pub fn ids(&self) -> impl Iterator<Item = (u16, Op)> {
+        (0..).zip(self.op).filter_map(|(id, op)| op.map(|op| (id, op)))
     }
 }
 
@@ -165,7 +174,7 @@ mod tests {
         assert_eq!(t.byte(Op::Jump), Some(0x80));
         assert_eq!(t.byte(Op::DevblockBegin), Some(0x75));
         assert_eq!(t.byte(Op::BoolNot), Some(0x1a));
-        assert_eq!(t.op(0x53), Some(Op::BoolNot));
+        assert_eq!(t.op(0x53u8), Some(Op::BoolNot));
 
         for op in [
             Op::GetSignedByte,
