@@ -6,9 +6,7 @@ A fast Call of Duty `.gsc` compiler and decompiler, written in Rust.
 
 cinnabar checks scripts for mistakes, takes scripts out of .ff fastfiles when applicable, and works as a Rust, C or C++ library. cinnabar was also built in mind to adapt to your current codebase & mods.
 
-<img src="images/docs/benchmark.png" alt="Times faster than acts or gsc-tool at compiling one script, decompiling one, compiling a folder and decompiling a folder: cold war 65, 27, 205 and 18, black ops 6 75, 27, 145 and 24, black ops 7 62, 29, 28 and 27, modern warfare 2019 6.5, 7.2, 3.6 and 6.7">
-
-12/31/2026, on a Ryzen 5 7600X. A folder is one command, and cinnabar uses every core for it where acts uses one. The compiled folders hold only scripts both tools can compile.
+<img src="images/docs/benchmark.png" alt="cinnabar benchmark results 12/31/2026">
 
 ## Install
 
