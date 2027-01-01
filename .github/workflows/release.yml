@@ -1,0 +1,54 @@
+name: release
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+
+env:
+  RUST_VERSION: 1.101.0
+  TARGET: x86_64-pc-windows-msvc
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install rust
+        run: |
+          rustup toolchain install $RUST_VERSION --profile minimal --target $TARGET
+          rustup default $RUST_VERSION
+
+      - name: Test
+        run: cargo test --release --locked --target $TARGET
+
+      - name: Build
+        run: |
+          cargo build --release --locked --target $TARGET
+          cargo rustc --lib --release --locked --package cinnabar-c --crate-type staticlib --target $TARGET -- -C target-feature=+crt-static
+
+      - name: Package
+        run: |
+          mkdir -p package/lib
+          cp target/$TARGET/release/cinnabar.exe package/
+          cp target/$TARGET/release/cinnabar_c.lib package/lib/
+          cp -r capi/include licenses LICENSE package/
+          cd package
+          7z a ../cinnabar-windows-x64.zip .
+
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[] | select(.name == "cinnabar") | .version')
+          gh release create "v$version-${{ github.run_number }}" cinnabar-windows-x64.zip --target "$GITHUB_SHA" --title "cinnabar $version (${GITHUB_SHA::7})" --generate-notes --latest
