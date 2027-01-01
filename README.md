@@ -76,10 +76,12 @@ More: [the Rust library](docs/api.md), [C and C++](docs/c.md), [moving from gsc-
 
 ## Credits
 
-- [xensik](https://github.com/xensik/gsc-tool) made gsc-tool, which the IW-based games are ported from
-- [ate47](https://github.com/ate47/atian-cod-tools) made atian-cod-tools (acts), which mwiii, cold war, black ops 6/7, lua and fastfiles are ported from, and [HashIndex](https://github.com/ate47/HashIndex), the names of the builtins of mwiii and black ops 6/7
-- [hey101](https://github.com/hey101) made [hashes101](https://github.com/hey101/hashes101), the list of black ops 7's names, with many of its hashes from [jacksonvey](https://github.com/jacksonvey). 402 builtins of black ops 7 have their names from it
-- [Lierrmm](https://github.com/Lierrmm/GSCLSP) & [mjkzy](https://github.com/mjkzy) made GSCLSP, which the workspace is ported from
+- [xensik](https://github.com/xensik/gsc-tool) - gsc-tool, which the IW-based games are ported from
+- [ate47](https://github.com/ate47/atian-cod-tools) - atian-cod-tools (acts), which mwiii, cold war, black ops 6/7, lua and fastfiles are ported from, and [HashIndex](https://github.com/ate47/HashIndex), the names of the builtins of mwiii and black ops 6/7
+- [hey101](https://github.com/hey101) - [hashes101](https://github.com/hey101/hashes101), the list of black ops 7's names, with many of its hashes from [jacksonvey](https://github.com/jacksonvey)
+- [Lierrmm](https://github.com/Lierrmm/GSCLSP) & [mjkzy](https://github.com/mjkzy) - GSCLSP, which the workspace is ported from
+- [g-rl](https://github.com/g-rl) - author of cinnabar
+- [hurleuse](https://github.com/hurleuse) - additional features & testing
 
 ## License
 
