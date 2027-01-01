@@ -212,6 +212,60 @@ fn the_fastfile_the_c_tests_read_is_the_one_built_here() {
 }
 
 #[test]
+fn a_folder_of_sources_is_compiled_like_each_one_alone() {
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("command_compile_folder");
+    let _ = std::fs::remove_dir_all(&dir);
+    let given = dir.join("in");
+    std::fs::create_dir_all(given.join("maps/mp")).unwrap();
+
+    std::fs::write(given.join("maps/bad.gsc"), "init()\n{\n    x = ;\n}\n").unwrap();
+    std::fs::write(given.join("maps/words.txt"), "no script here").unwrap();
+    let [from, out, alone] = [given.clone(), dir.join("out"), dir.join("alone")].map(|path| path.to_str().unwrap().to_string());
+
+    for (game, end) in [("iw6", "gscbin"), ("t9", "gscc"), ("bo6", "gscc")] {
+        let source = match game {
+            "iw6" => SOURCE.to_string(),
+            _ => format!("function {}", SOURCE.replace("\n\nwatch", "\n\nfunction watch")),
+        };
+
+        for n in 0..20 {
+            std::fs::write(given.join(format!("maps/mp/_{n}.gsc")), &source).unwrap();
+        }
+
+        assert_eq!(run(&["compile", &from, "-g", game]).status.code(), Some(2));
+        assert_eq!(
+            run(&["compile", &from, "-g", game, "-o", &out, "--name", "x"]).status.code(),
+            Some(2)
+        );
+
+        let ran = run(&["compile", &from, "-g", game, "-o", &out, "--root", &from]);
+        let (said, wrong) = (String::from_utf8_lossy(&ran.stdout), String::from_utf8_lossy(&ran.stderr));
+        assert_eq!(ran.status.code(), Some(1), "{wrong}");
+        assert_eq!(said.trim_end(), format!("compiled 20 of 21 scripts from {from} into {out}"));
+        assert!(wrong.contains("bad.gsc:3:"), "{wrong}");
+
+        let file = given.join("maps/mp/_7.gsc");
+        let name = ["--name", "maps/mp/_7.gsc"];
+        assert!(
+            run(&["compile", file.to_str().unwrap(), "-g", game, "-o", &alone, name[0], name[1]])
+                .status
+                .success()
+        );
+
+        let one = [alone.clone(), format!("{alone}.{end}")]
+            .iter()
+            .find_map(|path| std::fs::read(path).ok())
+            .unwrap();
+
+        assert!(
+            std::fs::read(Path::new(&out).join(format!("maps/mp/_7.{end}"))).unwrap() == one,
+            "{game}"
+        );
+        let _ = std::fs::remove_file(&alone);
+    }
+}
+
+#[test]
 fn a_csc_is_a_client_script() {
     let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("command_client");
     std::fs::create_dir_all(dir.join("maps/mp")).unwrap();

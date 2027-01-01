@@ -15,7 +15,7 @@ const GAMES: &str = "iw5 iw6 iw7 iw8 iw8_120 iw9 s1 s2 s4 h1 h2 mwiii mwiii_sp b
 const COMMANDS: [(&str, &str, &str); 5] = [
     (
         "compile",
-        "make the file a game loads from a script",
+        "make the file a game loads from a script, or from each one in a folder",
         "game out name root prod raw asm defines",
     ),
     ("check", "print the mistakes in a script, write nothing", "game name root defines"),
@@ -28,10 +28,12 @@ const COMMANDS: [(&str, &str, &str); 5] = [
     ("gscc", "compile, under acts' own command line", "game platform out name defines"),
 ];
 
-#[derive(clap::Args)]
+#[derive(clap::Args, Clone)]
 struct Args {
     #[arg(skip)]
     command: String,
+    #[arg(skip)]
+    quiet: bool,
     #[arg(value_parser = path(), help = "what to read")]
     file: PathBuf,
     #[arg(short, long, value_parser = game, help = GAMES)]
@@ -147,6 +149,7 @@ fn main() -> ExitCode {
         "decompile" if args.file.is_dir() => decompile_folder(&args),
         "decompile" => decompile(&args),
         "zone" => zone(&args),
+        "compile" | "gscc" if args.file.is_dir() => compile_folder(&args),
         _ => compile(&args),
     };
 
@@ -279,10 +282,64 @@ fn compile(args: &Args) -> Result<(), ExitCode> {
         }
 
         write(path, bytes)?;
-        println!("wrote {}", path.display());
+
+        if !args.quiet {
+            println!("wrote {}", path.display());
+        }
     }
 
     Ok(())
+}
+
+fn compile_folder(args: &Args) -> Result<(), ExitCode> {
+    use rayon::iter::{ParallelBridge, ParallelIterator};
+
+    let Some(out) = &args.out else {
+        eprintln!("compiling a folder needs -o <folder>");
+
+        return Err(ExitCode::from(2));
+    };
+
+    if args.name.is_some() || args.asm {
+        eprintln!("--name and --asm take one script, not a folder");
+
+        return Err(ExitCode::from(2));
+    }
+
+    let mut files = files_under(&args.file);
+    files.retain(|(file, _)| file.extension().is_some_and(|end| end == "gsc" || end == "csc"));
+
+    let made = |(file, _): &(PathBuf, u64)| {
+        let under = file.strip_prefix(&args.file).unwrap_or(file);
+        let mut one = Args {
+            file: file.clone(),
+            out: Some(out.join(under).with_extension("")),
+            quiet: true,
+            ..args.clone()
+        };
+
+        one.name = from_root(&one).or_else(|| Some(under.to_str()?.replace('\\', "/")));
+
+        compile(&one).is_ok()
+    };
+
+    let done: Vec<bool> = match pool(files.len()) {
+        Some(pool) => pool.install(|| files.iter().par_bridge().map(made).collect()),
+        None => files.iter().map(made).collect(),
+    };
+
+    let compiled = done.iter().filter(|made| **made).count();
+    println!(
+        "compiled {compiled} of {} scripts from {} into {}",
+        done.len(),
+        args.file.display(),
+        out.display()
+    );
+
+    match compiled == done.len() {
+        true => Ok(()),
+        false => Err(ExitCode::from(1)),
+    }
 }
 
 fn names(args: &Args) -> Result<Arc<Known>, ExitCode> {

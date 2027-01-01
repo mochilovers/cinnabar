@@ -9,6 +9,7 @@
 - Adds `mwiii_sp`, mwiii's campaign, which has a vm of its own
 - Adds modern warfare 4: `mw4`, and `mw4_1b` & `mw4_1a` for the versions before it. Its beta is `bo7`
 - Adds black ops cold war: `t9`, which compiles to the bytes acts gives, for scripts and client scripts, and decompiles to text that compiles again
+- Compiles a folder of scripts at once, `cinnabar compile Scripts -g bo6 -o out`, on all cores
 - Adds `--names` to `decompile` & `zone`, which shows the names of a `.cdb`, like hashes101 for black ops 7, or a text file
 - Names 402 more of black ops 7's builtins, from hashes101 by hey101 & jacksonvey
 - Adds `case #text"...":`, a text by itself or by its hash, which compiles to a switch like the game's own, for mwiii & black ops 6 and 7

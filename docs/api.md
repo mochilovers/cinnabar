@@ -272,12 +272,16 @@ call.
 
 ```text
 cinnabar compile <file.gsc> -g <game> [-o out] [--name asset/name.gsc] [--root dir] [--prod] [--raw] [--asm] [-DNAME[=text]]
+cinnabar compile <folder> -g <game> -o <folder> [--root dir] [--prod] [--raw] [-DNAME[=text]]
 cinnabar check <file.gsc> -g <game> [--name asset/name.gsc] [--root dir] [-DNAME[=text]]
 cinnabar decompile <file> [-g <game>] [-o out] [--asm] [--names <list>]
 cinnabar decompile <folder> -o <folder> [-g <game>] [--asm] [--names <list>]
 cinnabar zone <file.ff> [-g <game>] [-o folder] [--names <list>]
 cinnabar gscc <file.gsc> -g <game> [-p <platform>] [-o out] [--name asset/name.gsc] [-DNAME[=text]]
 ```
+
+A folder's `.gsc` and `.csc` are each compiled to a file of their own, at the same place under `-o`, on all cores. A
+script's name is its path from `--root`, or from the folder where `--root` doesn't hold it. `gscc` takes a folder too.
 
 | flag | does |
 | --- | --- |
